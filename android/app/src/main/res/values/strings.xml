@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">BrainPal</string>
+    <string name="accessibility_service_description">Keep this ON to count your reels. BrainPal only sees which app is open and when you swipe past a reel or short in Instagram, YouTube, Facebook, Snapchat and TikTok. It never reads what you type, your chats, bank or payment apps. Everything stays on your phone.</string>
+    <string name="widget_description">Your reels today, limit and streak</string>
+    <string name="widget_wide_description">Bigger counter: reels, apps and streak</string>
+    <string name="buddy_widget_description">Your brain reacts to your day</string>
+    <string name="battle_widget_description">Today\'s battle leaderboard</string>
+</resources>

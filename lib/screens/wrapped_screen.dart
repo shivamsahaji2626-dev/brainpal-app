@@ -1,0 +1,262 @@
+import 'dart:math' as math;
+import 'package:flutter/material.dart';
+import 'package:google_fonts/google_fonts.dart';
+import '../theme/app_theme.dart';
+import '../services/storage_service.dart';
+import '../widgets/share_cards.dart';
+import 'locks_screen.dart';
+
+/// "Reels Wrapped": your week in reels (like BrainPal's weekly wrap).
+class WrappedScreen extends StatefulWidget {
+  const WrappedScreen({super.key});
+
+  @override
+  State<WrappedScreen> createState() => _WrappedScreenState();
+}
+
+class _WrappedScreenState extends State<WrappedScreen> {
+  final storage = StorageService.instance;
+  final _page = PageController();
+  int _index = 0;
+  bool _lastWeek = false;
+
+  static const _appNames = {
+    'instagram': 'Instagram',
+    'youtube': 'YouTube Shorts',
+    'facebook': 'Facebook',
+    'snapchat': 'Snapchat',
+    'tiktok': 'TikTok',
+  };
+
+  @override
+  void dispose() {
+    _page.dispose();
+    super.dispose();
+  }
+
+  String _hourLabel(int h) {
+    if (h == 0) return 'midnight';
+    final p = h >= 12 ? 'pm' : 'am';
+    final x = h % 12 == 0 ? 12 : h % 12;
+    return '$x $p';
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final today = StorageService.instance.dayNow();
+    final anchor = _lastWeek ? today.subtract(const Duration(days: 7)) : today;
+    final data = storage.buildWrapped(anchor);
+    final pages = _pages(data);
+
+    return Scaffold(
+      backgroundColor: AppTheme.background,
+      appBar: AppBar(
+        backgroundColor: AppTheme.background,
+        elevation: 0,
+        title: Text('BrainPal · Reels Wrapped',
+            style: GoogleFonts.outfit(fontWeight: FontWeight.w800, color: AppTheme.textWhite)),
+        actions: [
+          TextButton(
+            onPressed: () => setState(() {
+              _lastWeek = !_lastWeek;
+              _index = 0;
+              _page.jumpToPage(0);
+            }),
+            child: Text(_lastWeek ? 'This week' : 'Last week'),
+          ),
+        ],
+      ),
+      body: SafeArea(
+        child: data.total == 0
+            ? Center(
+                child: Padding(
+                  padding: const EdgeInsets.all(32),
+                  child: Text('No reels recorded yet. Your first wrap arrives on Sunday night.',
+                      textAlign: TextAlign.center, style: GoogleFonts.inter(color: AppTheme.textGrey, fontSize: 16)),
+                ),
+              )
+            : Column(
+                children: [
+                  // progress dots
+                  Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 8),
+                    child: Row(
+                      children: List.generate(
+                        pages.length,
+                        (i) => Expanded(
+                          child: Container(
+                            height: 4,
+                            margin: const EdgeInsets.symmetric(horizontal: 2),
+                            decoration: BoxDecoration(
+                              color: i <= _index ? AppTheme.primaryPeach : const Color(0xFF28251E),
+                              borderRadius: BorderRadius.circular(2),
+                            ),
+                          ),
+                        ),
+                      ),
+                    ),
+                  ),
+                  Expanded(
+                    child: PageView(
+                      controller: _page,
+                      onPageChanged: (i) => setState(() => _index = i),
+                      children: pages,
+                    ),
+                  ),
+                ],
+              ),
+      ),
+    );
+  }
+
+  List<Widget> _pages(WrappedData d) {
+    final diff = d.total - d.lastWeekTotal;
+    final appTotal = d.apps.values.fold<int>(0, (a, b) => a + b);
+    final sortedApps = d.apps.entries.toList()..sort((a, b) => b.value.compareTo(a.value));
+    final maxHour = math.max(1, d.hourly.fold<int>(0, math.max));
+
+    return [
+      _page1('📊', 'Your week in reels', [
+        _big('${d.total}', 'reels'),
+        _line('${storage.formatDuration(d.seconds)} on reels screens'),
+        if (d.lastWeekTotal > 0)
+          _line(diff <= 0 ? '▼ ${-diff} fewer than last week 💪' : '▲ $diff more than last week',
+              color: diff <= 0 ? AppTheme.accentGreen : AppTheme.accentRed),
+        _line('${d.daysUnderLimit} of 7 days under your limit'),
+      ]),
+      _page1('📱', 'Where you scrolled', [
+        for (final e in sortedApps)
+          Padding(
+            padding: const EdgeInsets.symmetric(vertical: 8),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(children: [
+                  Expanded(
+                      child: Text(_appNames[e.key] ?? e.key,
+                          style: GoogleFonts.inter(fontSize: 16, fontWeight: FontWeight.w700, color: Colors.white))),
+                  Text('${appTotal > 0 ? (e.value * 100 / appTotal).round() : 0}%',
+                      style: GoogleFonts.outfit(fontSize: 18, fontWeight: FontWeight.w800, color: AppTheme.cream)),
+                ]),
+                const SizedBox(height: 6),
+                ClipRRect(
+                  borderRadius: BorderRadius.circular(4),
+                  child: LinearProgressIndicator(
+                    value: appTotal > 0 ? e.value / appTotal : 0,
+                    minHeight: 8,
+                    backgroundColor: const Color(0xFF28251E),
+                    valueColor: const AlwaysStoppedAnimation(AppTheme.primaryPeach),
+                  ),
+                ),
+              ],
+            ),
+          ),
+      ]),
+      _page1('⏰', 'How you got pulled back', [
+        if (d.peakHour >= 0)
+          _line('Peak time: ${_hourLabel(d.peakHour)} – ${_hourLabel((d.peakHour + 1) % 24)}', big: true),
+        const SizedBox(height: 16),
+        SizedBox(
+          height: 140,
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.end,
+            children: List.generate(24, (h) {
+              final v = d.hourly[h];
+              return Expanded(
+                child: Container(
+                  height: math.max(2.0, 130.0 * v / maxHour),
+                  margin: const EdgeInsets.symmetric(horizontal: 1),
+                  decoration: BoxDecoration(
+                    color: h == d.peakHour ? AppTheme.primaryPeach : const Color(0xFF5D3409),
+                    borderRadius: BorderRadius.circular(2),
+                  ),
+                ),
+              );
+            }),
+          ),
+        ),
+        Row(
+          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+          children: ['12a', '6a', '12p', '6p', '12a']
+              .map((t) => Text(t, style: GoogleFonts.inter(fontSize: 11, color: AppTheme.textSubtle)))
+              .toList(),
+        ),
+        const SizedBox(height: 12),
+        _line('${d.sessions} times you opened reels this week'),
+      ]),
+      _page1('🕳️', 'Your longest scrolling session', [
+        if (d.longest != null) ...[
+          _big(storage.formatDuration(d.longest!.duration.inSeconds), ''),
+          _line('${d.longest!.reels} reels in one go'),
+          _line('${_weekday(d.longest!.start)} at ${_hourLabel(d.longest!.start.hour)}'),
+        ] else
+          _line('Session details are saved from now on.'),
+      ]),
+      _page1(d.personalityEmoji, 'You are a…', [
+        _big(d.personality, ''),
+        _line(d.personalityLine),
+      ]),
+      _page1('🔒', 'Lock them now. Please.', [
+        _line('Make next week lighter: set a lock for your peak time.'),
+        const SizedBox(height: 20),
+        ElevatedButton.icon(
+          onPressed: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const LocksScreen())),
+          style: ElevatedButton.styleFrom(
+            backgroundColor: AppTheme.primaryPeach,
+            foregroundColor: AppTheme.primaryPeachText,
+            padding: const EdgeInsets.symmetric(vertical: 14, horizontal: 20),
+          ),
+          icon: const Icon(Icons.lock_rounded),
+          label: const Text('Lock Reels and Shorts'),
+        ),
+        const SizedBox(height: 12),
+        OutlinedButton.icon(
+          onPressed: () => showShareCardDialog(context, WeeklyStoryCard(data: d),
+              text: 'This week I scrolled ${d.total} reels. Beat my week? 🧠'),
+          icon: const Icon(Icons.ios_share_rounded),
+          label: const Text('Share my week'),
+        ),
+      ]),
+    ];
+  }
+
+  String _weekday(DateTime d) => const ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'][d.weekday - 1];
+
+  Widget _page1(String emoji, String title, List<Widget> children) {
+    return SingleChildScrollView(
+      padding: const EdgeInsets.fromLTRB(28, 24, 28, 24),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(emoji, style: const TextStyle(fontSize: 56)),
+          const SizedBox(height: 12),
+          Text(title, style: GoogleFonts.outfit(fontSize: 28, fontWeight: FontWeight.w900, color: AppTheme.textWhite)),
+          const SizedBox(height: 20),
+          ...children,
+        ],
+      ),
+    );
+  }
+
+  Widget _big(String value, String unit) => Padding(
+        padding: const EdgeInsets.only(bottom: 8),
+        child: RichText(
+          text: TextSpan(children: [
+            TextSpan(
+                text: value,
+                style: GoogleFonts.outfit(fontSize: 56, fontWeight: FontWeight.w900, color: AppTheme.cream)),
+            if (unit.isNotEmpty)
+              TextSpan(text: '  $unit', style: GoogleFonts.inter(fontSize: 18, color: AppTheme.textGrey)),
+          ]),
+        ),
+      );
+
+  Widget _line(String text, {Color? color, bool big = false}) => Padding(
+        padding: const EdgeInsets.symmetric(vertical: 4),
+        child: Text(text,
+            style: GoogleFonts.inter(
+                fontSize: big ? 20 : 16,
+                fontWeight: big ? FontWeight.w800 : FontWeight.w500,
+                color: color ?? AppTheme.textGrey)),
+      );
+}

@@ -1,0 +1,47 @@
+{
+  "project_info": {
+    "project_number": "514174791310",
+    "project_id": "brainpal-8aeb8",
+    "storage_bucket": "brainpal-8aeb8.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:514174791310:android:173954c9e8aa1d581863df",
+        "android_client_info": {
+          "package_name": "com.brainpal.app.brainpal"
+        }
+      },
+      "oauth_client": [
+        {
+          "client_id": "514174791310-0lf1o4l1dd67rmek79kobn2g2984fpk3.apps.googleusercontent.com",
+          "client_type": 1,
+          "android_info": {
+            "package_name": "com.brainpal.app.brainpal",
+            "certificate_hash": "341c384e7833830d159558370ad4e49025eaf402"
+          }
+        },
+        {
+          "client_id": "514174791310-dai7fm3kdg62bel7embke618kqkmb46l.apps.googleusercontent.com",
+          "client_type": 3
+        }
+      ],
+      "api_key": [
+        {
+          "current_key": "AIzaSyA7lMxgDi86LfSSMv_PbmV7RK6bTAuOsOE"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": [
+            {
+              "client_id": "514174791310-dai7fm3kdg62bel7embke618kqkmb46l.apps.googleusercontent.com",
+              "client_type": 3
+            }
+          ]
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}

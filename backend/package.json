@@ -1,0 +1,21 @@
+{
+  "name": "brainpal-backend",
+  "version": "1.0.0",
+  "description": "BrainPal backend: accounts, invites, scroll battle, reactions",
+  "main": "src/server.js",
+  "scripts": {
+    "start": "node src/server.js",
+    "test": "node --test test/*.test.js",
+    "demo": "node src/demo.js"
+  },
+  "engines": {
+    "node": ">=18"
+  },
+  "dependencies": {
+    "express": "^4.21.2",
+    "pg": "^8.13.1"
+  },
+  "devDependencies": {
+    "pg-mem": "^3.0.4"
+  }
+}
