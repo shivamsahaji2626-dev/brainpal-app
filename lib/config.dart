@@ -5,7 +5,7 @@
 ///
 /// While this is empty, Battle shows a "server not set up" message and
 /// nothing is sent anywhere.
-const String kBackendUrl = '';
+const String kBackendUrl = 'https://brainpal-api-6br9.onrender.com';
 
 /// Google login: the **Web client ID** from Google Cloud Console
 /// (APIs & Services → Credentials). Example: '1234-abcd.apps.googleusercontent.com'.
