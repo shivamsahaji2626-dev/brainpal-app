@@ -73,6 +73,8 @@ class BackendService {
   final ValueNotifier<String?> myUserId = ValueNotifier<String?>(null);
   final ValueNotifier<String> myName = ValueNotifier<String>('');
   final ValueNotifier<String> googleEmail = ValueNotifier<String>('');
+  /// Google profile photo link (empty = show the initial instead).
+  final ValueNotifier<String> googlePhoto = ValueNotifier<String>('');
 
   bool get googleConfigured => kGoogleServerClientId.trim().isNotEmpty;
 
@@ -91,6 +93,7 @@ class BackendService {
     myUserId.value = _prefs?.getString('backend_user_id');
     myName.value = _prefs?.getString('backend_display_name') ?? StorageService.instance.userName.value;
     googleEmail.value = _prefs?.getString('backend_google_email') ?? '';
+    googlePhoto.value = _prefs?.getString('backend_google_photo') ?? '';
     if (isRegistered) syncNow();
   }
 
@@ -240,8 +243,16 @@ class BackendService {
     await _saveSession(data as Map<String, dynamic>);
     googleEmail.value = (data['email'] as String?) ?? g['email'] ?? '';
     await _prefs?.setString('backend_google_email', googleEmail.value);
+    googlePhoto.value = _bigPhoto(g['photo'] ?? '');
+    await _prefs?.setString('backend_google_photo', googlePhoto.value);
     await syncNow();
     return data['restored'] == true;
+  }
+
+  /// Google gives a small 96px photo; ask for a sharper one.
+  String _bigPhoto(String url) {
+    if (url.isEmpty) return url;
+    return url.replaceFirst(RegExp(r'=s\d+(-c)?$'), '=s256-c');
   }
 
   Future<void> logout() async {
@@ -251,6 +262,8 @@ class BackendService {
     await _clearAccount();
     googleEmail.value = '';
     await _prefs?.remove('backend_google_email');
+    googlePhoto.value = '';
+    await _prefs?.remove('backend_google_photo');
   }
 
   /// Deletes the account and all its data on the server.
@@ -259,6 +272,8 @@ class BackendService {
     await _clearAccount();
     googleEmail.value = '';
     await _prefs?.remove('backend_google_email');
+    googlePhoto.value = '';
+    await _prefs?.remove('backend_google_photo');
   }
 
   Future<int> uploadBackup() async {
@@ -302,6 +317,16 @@ class BackendService {
   }
 
   /// {latest_version_code, min_version_code, play_store_url, update_message}
+  /// "You vs everyone on BrainPal" for a date range (Weekly Wrapped). null = no server / not enough data.
+  Future<Map<String, dynamic>?> compareStats(String from, String to) async {
+    if (!isConfigured || !isRegistered) return null;
+    try {
+      final r = await _request('GET', '/stats/compare', query: {'from': from, 'to': to});
+      if (r is Map<String, dynamic> && r['enough'] == true) return r;
+    } catch (_) {}
+    return null;
+  }
+
   Future<Map<String, dynamic>?> appConfig() async {
     if (!isConfigured) return null;
     try {

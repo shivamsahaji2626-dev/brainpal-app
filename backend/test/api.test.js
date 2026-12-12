@@ -517,3 +517,37 @@ test('play integrity: log by default, block copies not from Play when the admin 
     server.close();
   }
 });
+
+test('you vs everyone: percent of people who scrolled more', async () => {
+  const { server, call } = await setup();
+  try {
+    const day = new Date().toISOString().slice(0, 10);
+    const tokens = [];
+    for (let i = 0; i < 6; i++) {
+      const r = await call('POST', '/auth/register', { body: { display_name: 'U' + i, android_device_id: 'dev' + i } });
+      tokens.push(r.body.token);
+    }
+    // nobody synced yet -> not enough people
+    let c = await call('GET', `/stats/compare?from=${day}&to=${day}`, { token: tokens[0] });
+    assert.equal(c.status, 200);
+    assert.equal(c.body.enough, false);
+    // me: 20 reels; others: 10, 30, 40, 50, 60
+    const counts = [20, 10, 30, 40, 50, 60];
+    for (let i = 0; i < 6; i++) {
+      await call('POST', '/stats/api/v1/user/scroll/update', {
+        token: tokens[i],
+        body: { android_device_id: 'dev' + i, stats_date: day, splits: [{ app_package: 'com.instagram.android', reel_count: counts[i] }] },
+      });
+    }
+    c = await call('GET', `/stats/compare?from=${day}&to=${day}`, { token: tokens[0] });
+    assert.equal(c.body.enough, true);
+    assert.equal(c.body.users, 5);
+    assert.equal(c.body.my_per_day, 20);
+    assert.equal(c.body.everyone_per_day, 38);
+    assert.equal(c.body.less_than_pct, 80);
+    assert.equal((await call('GET', '/stats/compare?from=x&to=y', { token: tokens[0] })).status, 400);
+    assert.equal((await call('GET', `/stats/compare?from=${day}&to=${day}`)).status, 401);
+  } finally {
+    server.close();
+  }
+});

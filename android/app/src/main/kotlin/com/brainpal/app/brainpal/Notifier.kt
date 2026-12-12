@@ -33,8 +33,19 @@ object Notifier {
     const val ID_GIVE_GET = 4212
     const val ID_PUSH = 4400
     const val ID_TRIAL_ENDING = 4213
+    const val ID_WIN = 4220
+    const val ID_WIDGET_TIP = 4221
 
-    class Action(val label: String, val action: String)
+    /** A notification button: a broadcast [action] for BrainPalAlarmReceiver, or [activity] to open a screen. */
+    class Action(val label: String, val action: String, val activity: PendingIntent? = null)
+
+    /** Opens BrainPal's page on the Play Store (used by "Rate BrainPal"). */
+    fun playStoreIntent(context: Context, requestCode: Int): PendingIntent {
+        val intent = Intent(Intent.ACTION_VIEW, android.net.Uri.parse("market://details?id=${context.packageName}")).apply {
+            flags = Intent.FLAG_ACTIVITY_NEW_TASK
+        }
+        return PendingIntent.getActivity(context, requestCode, intent, immutableFlags())
+    }
 
     private fun ensureChannels(nm: NotificationManager) {
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) return
@@ -114,11 +125,14 @@ object Notifier {
                 .setAutoCancel(true)
                 .setContentIntent(contentIntent ?: openAppIntent(context, id, route))
             for ((i, a) in actions.withIndex()) {
-                val intent = Intent(context, BrainPalAlarmReceiver::class.java).apply {
-                    action = a.action
-                    putExtra("notification_id", id)
-                }
-                val pi = PendingIntent.getBroadcast(context, id * 10 + i, intent, immutableFlags())
+                val pi = a.activity ?: PendingIntent.getBroadcast(
+                    context, id * 10 + i,
+                    Intent(context, BrainPalAlarmReceiver::class.java).apply {
+                        action = a.action
+                        putExtra("notification_id", id)
+                    },
+                    immutableFlags()
+                )
                 @Suppress("DEPRECATION")
                 b.addAction(Notification.Action.Builder(0, a.label, pi).build())
             }

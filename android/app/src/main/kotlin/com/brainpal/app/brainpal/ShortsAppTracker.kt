@@ -22,12 +22,18 @@ import java.util.Locale
  * Fallback (only when an app shows no readable handle/title):
  *   the old scroll rule - count when the full-screen pager settles on a new page.
  *
+ * Seen today: every counted fingerprint is remembered for the day ([isSeen] / [markSeen]),
+ * so scrolling back up to an older short, or coming back down to one already seen,
+ * does not count it again. In the scroll fallback, a move UP never counts.
+ *
  * Instagram keeps its own username based logic in BrainPalAccessibilityService.
  */
 class ShortsAppTracker(
     private val screenHeightProvider: () -> Int,
     private val screenWidthProvider: () -> Int,
-    private val onCount: (appKey: String) -> Unit
+    private val onCount: (appKey: String) -> Unit,
+    private val isSeen: (appKey: String, key: String) -> Boolean = { _, _ -> false },
+    private val markSeen: (appKey: String, key: String) -> Unit = { _, _ -> }
 ) {
     companion object {
         private const val TAG = "BrainPalShorts"
@@ -62,6 +68,16 @@ class ShortsAppTracker(
             "description", "top comments", "newest first"
         )
 
+        /** Snapchat chat screen: view IDs (same in every language) ... */
+        private val SNAP_CHAT_IDS = listOf(
+            "chat_input", "chat_message", "chat_fragment", "chat_list", "chat_recycler",
+            "messaging", "input_bar", "friends_feed", "ff_list", "conversation"
+        )
+        /** ... and the hint / label of the chat typing box. */
+        private val SNAP_CHAT_WORDS = listOf(
+            "send a chat", "send a message", "type a message", "chat with", "चैट भेजें", "मैसेज भेजें"
+        )
+
         private val HANDLE = Regex("^@[a-z0-9._\\-]{2,40}$")
         private val COUNT_LIKE = Regex("^[0-9.,]+\\s*[kmb]?( views| likes| comments)?$")
     }
@@ -82,6 +98,7 @@ class ShortsAppTracker(
 
     // Scroll fallback tracking
     private var lastCountedIndex = -1
+    private var maxCountedIndex = -1     // furthest page reached (going back up never counts)
     private var pendingIndex = -1
     private var netDeltaY = 0
     private var hasDeltaInfo = false
@@ -159,21 +176,65 @@ class ShortsAppTracker(
         return fullScreenReel || (headerReels && bigNode)
     }
 
+    /**
+     * Snapchat Spotlight = the full-screen Spotlight player is on screen AND no chat is open.
+     *
+     * FIX (chat bug): before, the word "Spotlight" anywhere (the bottom tab, a Spotlight
+     * snap shared in a chat) was enough, and Snapchat keeps the Spotlight page alive
+     * behind an open chat. So the pill showed in chats and new chat messages were
+     * counted as new videos. Now:
+     *  - any sign of a chat or typing box = NOT Spotlight (checked first, always wins)
+     *  - the "spotlight" player must really fill the screen (not off to the side)
+     *  - the Spotlight tab only counts when it is the SELECTED tab in the bottom bar
+     *    and a full-screen video page is showing.
+     */
     private fun isSnapchatSpotlight(root: AccessibilityNodeInfo): Boolean {
         val h = screenHeightProvider()
-        var found = false
-        walk(root, 300) { node, b ->
-            if (node.isVisibleToUser) {
-                val text = node.text?.toString()?.trim()?.lowercase(Locale.US) ?: ""
-                val desc = node.contentDescription?.toString()?.trim()?.lowercase(Locale.US) ?: ""
-                val id = node.viewIdResourceName?.lowercase(Locale.US) ?: ""
-                if (id.contains("spotlight") && b.height() > h * 0.5) found = true
-                if ((text == "spotlight" || desc.startsWith("spotlight")) &&
-                    (node.isSelected || b.top < h * 0.15)) found = true
+        val w = screenWidthProvider()
+        var bigSpotlightPlayer = false
+        var spotlightTabSelected = false
+        var fullScreenPage = false
+        var chatOpen = false
+        walk(root, 500) { node, b ->
+            if (!node.isVisibleToUser || b.height() <= 0) return@walk false
+            val text = node.text?.toString()?.trim()?.lowercase(Locale.US) ?: ""
+            val desc = node.contentDescription?.toString()?.trim()?.lowercase(Locale.US) ?: ""
+            val hint = (if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) node.hintText?.toString() else null)
+                ?.trim()?.lowercase(Locale.US) ?: ""
+            val id = node.viewIdResourceName?.lowercase(Locale.US) ?: ""
+            val cls = node.className?.toString() ?: ""
+            val onScreen = b.left < w * 0.1 && b.right > w * 0.9
+
+            // 1. Chat / messaging screens -> never Spotlight.
+            if (SNAP_CHAT_IDS.any { id.contains(it) } ||
+                SNAP_CHAT_WORDS.any { text.startsWith(it) || desc.startsWith(it) || hint.startsWith(it) } ||
+                (cls.contains("EditText") && b.top > h * 0.5 && b.width() > w * 0.5)) {
+                chatOpen = true
+                return@walk true
             }
-            found
+
+            // 2. The real Spotlight player, filling the screen.
+            if (id.contains("spotlight") && onScreen && b.height() >= h * 0.7 && b.top <= h * 0.15) {
+                bigSpotlightPlayer = true
+            }
+            // 3. Spotlight tab selected in the bottom navigation bar.
+            if ((text == "spotlight" || desc.startsWith("spotlight")) && node.isSelected && b.top > h * 0.75) {
+                spotlightTabSelected = true
+            }
+            // Some Snapchat versions don't mark the tab as selected but show a
+            // "Spotlight" title at the very top of the Spotlight page.
+            if (text == "spotlight" && b.top < h * 0.12 && b.height() < h * 0.1) {
+                spotlightTabSelected = true
+            }
+            if (onScreen && b.height() >= h * 0.8 &&
+                (cls.contains("ViewPager") || cls.contains("RecyclerView") || cls.contains("TextureView") ||
+                    cls.contains("SurfaceView"))) {
+                fullScreenPage = true
+            }
+            false
         }
-        return found
+        if (chatOpen) return false
+        return bigSpotlightPlayer || (spotlightTabSelected && fullScreenPage)
     }
 
     private fun isTikTokFeed(root: AccessibilityNodeInfo): Boolean {
@@ -295,14 +356,24 @@ class ShortsAppTracker(
             return
         }
         if (now - candidateSince >= SIGNATURE_DWELL_MS) {
-            Log.d(TAG, "count new short $appKey: $sig (was $lastSig)")
             lastSig = sig
             candidateSig = ""
-            onCount(appKey)
+            // FIX (re-count bug): a short already seen today (scrolled back up to it,
+            // or came back down to it) becomes the current one but is NOT counted again.
+            if (isSeen(appKey, sig)) {
+                Log.d(TAG, "seen before, not counted $appKey: $sig")
+            } else {
+                Log.d(TAG, "count new short $appKey: $sig")
+                onCount(appKey)
+                markSeen(appKey, sig)
+            }
             // keep the scroll fallback in sync
             netDeltaY = 0
             hasDeltaInfo = false
-            if (pendingIndex >= 0) lastCountedIndex = pendingIndex
+            if (pendingIndex >= 0) {
+                lastCountedIndex = pendingIndex
+                if (pendingIndex > maxCountedIndex) maxCountedIndex = pendingIndex
+            }
         }
     }
 
@@ -326,6 +397,7 @@ class ShortsAppTracker(
         lastSig = ""
         sigWorks = false
         lastCountedIndex = -1
+        maxCountedIndex = -1
         pendingIndex = -1
     }
 
@@ -379,11 +451,19 @@ class ShortsAppTracker(
         val indexMoved = indexKnown && pendingIndex != lastCountedIndex
         val deltaMoved = hasDeltaInfo && Math.abs(netDeltaY) >= (screenHeight * 0.35).toInt()
         val movedToNewPage = indexMoved || deltaMoved || (!indexKnown && !hasDeltaInfo)
-        if (movedToNewPage) {
+        // FIX (re-count bug): swipe top -> bottom = going back to an older short. Never count.
+        val wentBackUp = (hasDeltaInfo && netDeltaY < 0) ||
+            (pendingIndex >= 0 && maxCountedIndex >= 0 && pendingIndex < maxCountedIndex)
+        if (movedToNewPage && !wentBackUp) {
             Log.d(TAG, "count swipe $appKey idx=$pendingIndex dy=$netDeltaY")
             onCount(appKey)
+        } else if (wentBackUp) {
+            Log.d(TAG, "went back up, not counted $appKey idx=$pendingIndex dy=$netDeltaY")
         }
-        if (pendingIndex >= 0) lastCountedIndex = pendingIndex
+        if (pendingIndex >= 0) {
+            lastCountedIndex = pendingIndex
+            if (!wentBackUp && pendingIndex > maxCountedIndex) maxCountedIndex = pendingIndex
+        }
         netDeltaY = 0
         hasDeltaInfo = false
     }

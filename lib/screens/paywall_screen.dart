@@ -57,6 +57,7 @@ class _PaywallScreenState extends State<PaywallScreen> {
     billing.message.value = null;
     AnalyticsService.instance.trace('paywall_load', () => billing.init().then((_) => billing.loadProducts()));
     billing.message.addListener(_onMessage);
+    billing.abandoned.addListener(_onAbandoned);
     AnalyticsService.instance.log('paywall_view');
     SharedPreferences.getInstance().then((p) {
       if (mounted) setState(() => _proSku = p.getString('pro_product_id') ?? '');
@@ -68,7 +69,72 @@ class _PaywallScreenState extends State<PaywallScreen> {
   @override
   void dispose() {
     billing.message.removeListener(_onMessage);
+    billing.abandoned.removeListener(_onAbandoned);
     super.dispose();
+  }
+
+  bool _abandonSheetOpen = false;
+
+  /// Like the real app: "Payment didn't finish? Pick up where you left off."
+  Future<void> _onAbandoned() async {
+    final a = billing.abandoned.value;
+    if (a == null || !mounted || _abandonSheetOpen) return;
+    _abandonSheetOpen = true;
+    final canMonthly = a.productId == kProYearlyId && remote.showMonthly && billing.product(kProMonthlyId) != null;
+    final choice = await showModalBottomSheet<String>(
+      context: context,
+      backgroundColor: AppTheme.card,
+      shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(28))),
+      builder: (ctx) => SafeArea(
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(22, 26, 22, 12),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Text(t('co_title'),
+                  textAlign: TextAlign.center,
+                  style: GoogleFonts.outfit(fontSize: 24, fontWeight: FontWeight.w800, color: AppTheme.textWhite)),
+              const SizedBox(height: 6),
+              Text(t('co_sub'), textAlign: TextAlign.center, style: GoogleFonts.inter(fontSize: 16, color: AppTheme.textGrey)),
+              const SizedBox(height: 22),
+              PeachButton(label: t('co_try_again'), onTap: () => Navigator.pop(ctx, 'retry')),
+              if (canMonthly) ...[
+                const SizedBox(height: 10),
+                OutlineWideButton(label: t('co_monthly'), icon: Icons.calendar_month_rounded, onTap: () => Navigator.pop(ctx, 'monthly')),
+              ],
+              TextButton(
+                onPressed: () => Navigator.pop(ctx, 'later'),
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(vertical: 6),
+                  child: Text(t('co_later'),
+                      style: GoogleFonts.inter(fontSize: 16, fontWeight: FontWeight.w700, color: AppTheme.textGrey)),
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+    _abandonSheetOpen = false;
+    if (!mounted) return;
+    switch (choice) {
+      case 'retry':
+        a.productId == kProPassId ? billing.buyPass() : billing.buy(a.productId, offer: a.offer);
+        break;
+      case 'monthly':
+        setState(() => _selected = kProMonthlyId);
+        billing.buy(kProMonthlyId, offer: billing.trialOffer(kProMonthlyId) != null ? 'trial' : null);
+        break;
+      case 'later':
+        final at = await billing.remindCheckoutLater();
+        if (mounted) {
+          final hh = TimeOfDay.fromDateTime(at).format(context);
+          ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(tf('co_reminded', {'t': hh}))));
+        }
+        break;
+      default:
+        billing.abandoned.value = null;
+    }
   }
 
   void _onMessage() {
@@ -200,6 +266,18 @@ class _PaywallScreenState extends State<PaywallScreen> {
                   Text(t('pro_terms'),
                       textAlign: TextAlign.center,
                       style: GoogleFonts.inter(fontSize: 12, color: AppTheme.textSubtle)),
+                  // Free trial timeline: Today -> reminder -> charge day
+                  if (billing.trialOffer(_selected) != null) ...[
+                    const SizedBox(height: 26),
+                    _trialTimeline(billing.trialOffer(_selected)!.trialDays, billing.product(_selected)?.price ?? ''),
+                  ],
+                  // Real reviews (set by the admin, hidden when empty)
+                  if (remote.reviews.isNotEmpty) ...[
+                    const SizedBox(height: 26),
+                    _reviews(),
+                  ],
+                  const SizedBox(height: 18),
+                  _howToCancel(),
                 ],
               ],
             );
@@ -257,6 +335,125 @@ class _PaywallScreenState extends State<PaywallScreen> {
                 style: GoogleFonts.outfit(fontSize: 18, fontWeight: FontWeight.w800, color: AppTheme.textWhite)),
           ],
         ),
+      ),
+    );
+  }
+
+  /// Like the real app: "Today · Full access unlocks", "Day N-1 · We remind you",
+  /// "Day N · Trial ends and you're charged X. Cancel anytime before."
+  Widget _trialTimeline(int days, String price) {
+    final rows = <(IconData, String, String)>[
+      (Icons.lock_open_rounded, t('pw_tl_today'), t('pw_tl_today_sub')),
+      if (days > 1) (Icons.notifications_active_rounded, tf('pw_tl_day', {'n': days - 1}), t('pw_tl_remind_sub')),
+      (Icons.workspace_premium_rounded, tf('pw_tl_day', {'n': days}), tf('pw_tl_charge_sub', {'p': price})),
+    ];
+    return AppCard(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(tf('pro_trial_then', {'n': days, 'p': price}),
+              style: GoogleFonts.outfit(fontSize: 19, fontWeight: FontWeight.w800, color: AppTheme.textWhite)),
+          const SizedBox(height: 14),
+          for (var i = 0; i < rows.length; i++)
+            Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Column(
+                  children: [
+                    Container(
+                      width: 34,
+                      height: 34,
+                      decoration: BoxDecoration(
+                        shape: BoxShape.circle,
+                        color: i == 0 ? AppTheme.primaryPeach : const Color(0xFF3A2614),
+                      ),
+                      child: Icon(rows[i].$1, size: 18, color: i == 0 ? const Color(0xFF5A2E0A) : AppTheme.primaryPeach),
+                    ),
+                    if (i < rows.length - 1) Container(width: 3, height: 30, color: const Color(0xFF3A2614)),
+                  ],
+                ),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Padding(
+                    padding: const EdgeInsets.only(top: 4, bottom: 12),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(rows[i].$2,
+                            style: GoogleFonts.inter(fontSize: 16, fontWeight: FontWeight.w800, color: AppTheme.textWhite)),
+                        Text(rows[i].$3, style: GoogleFonts.inter(fontSize: 14, color: AppTheme.textGrey)),
+                      ],
+                    ),
+                  ),
+                ),
+              ],
+            ),
+        ],
+      ),
+    );
+  }
+
+  /// Reviews typed in by the admin (real ones from the Play Store), swipe sideways.
+  Widget _reviews() {
+    final list = remote.reviews;
+    return SizedBox(
+      height: 170,
+      child: ListView.separated(
+        scrollDirection: Axis.horizontal,
+        itemCount: list.length,
+        separatorBuilder: (_, __) => const SizedBox(width: 12),
+        itemBuilder: (context, i) {
+          final r = list[i];
+          return Container(
+            width: 260,
+            padding: const EdgeInsets.all(16),
+            decoration: BoxDecoration(color: AppTheme.card, borderRadius: BorderRadius.circular(20)),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text('★' * r.stars, style: const TextStyle(color: Color(0xFFFFB36B), fontSize: 16, letterSpacing: 2)),
+                const SizedBox(height: 8),
+                Expanded(
+                  child: Text(r.text,
+                      overflow: TextOverflow.fade,
+                      style: GoogleFonts.inter(fontSize: 14, height: 1.35, color: AppTheme.textWhite)),
+                ),
+                const SizedBox(height: 6),
+                Text(r.name, style: GoogleFonts.inter(fontSize: 13, fontWeight: FontWeight.w700, color: AppTheme.textGrey)),
+              ],
+            ),
+          );
+        },
+      ),
+    );
+  }
+
+  /// "How do I cancel?" -> "Open Settings → Subscriptions → Cancel. Takes under a minute."
+  Widget _howToCancel() {
+    return Theme(
+      data: Theme.of(context).copyWith(dividerColor: Colors.transparent),
+      child: ExpansionTile(
+        tilePadding: const EdgeInsets.symmetric(horizontal: 4),
+        iconColor: AppTheme.textGrey,
+        collapsedIconColor: AppTheme.textGrey,
+        title: Text(t('pw_cancel_q'),
+            style: GoogleFonts.inter(fontSize: 16, fontWeight: FontWeight.w700, color: AppTheme.textWhite)),
+        children: [
+          Align(
+            alignment: Alignment.centerLeft,
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(4, 0, 4, 8),
+              child: Text(t('pw_cancel_a'), style: GoogleFonts.inter(fontSize: 14, height: 1.4, color: AppTheme.textGrey)),
+            ),
+          ),
+          Align(
+            alignment: Alignment.centerLeft,
+            child: TextButton(
+              onPressed: () => NativeBridgeService.instance.openManageSubscription(_proSku),
+              child: Text(t('pro_manage'), style: GoogleFonts.inter(fontWeight: FontWeight.w700, color: AppTheme.primaryPeach)),
+            ),
+          ),
+        ],
       ),
     );
   }

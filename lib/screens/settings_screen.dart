@@ -12,6 +12,7 @@ import 'account_screen.dart';
 import '../widgets/login_sheet.dart';
 import 'feedback_screen.dart';
 import 'paywall_screen.dart';
+import 'daily_limit_screen.dart';
 
 /// Profile page (opened from the avatar): who you are + all settings as simple rows.
 class SettingsScreen extends StatefulWidget {
@@ -393,39 +394,12 @@ class _SettingsScreenState extends State<SettingsScreen> {
     );
   }
 
-  Future<void> _limitSheet() => _sheet(t('daily_limit'), () {
-        final limit = storage.dailyLimit.value;
-        final pending = storage.pendingLimit.value;
-        return Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Center(
-              child: Text('$limit reels a day',
-                  style: GoogleFonts.outfit(fontSize: 26, fontWeight: FontWeight.w800, color: AppTheme.primaryPeach)),
-            ),
-            SliderTheme(
-              data: SliderTheme.of(context).copyWith(
-                activeTrackColor: AppTheme.primaryPeach,
-                thumbColor: AppTheme.primaryPeach,
-                inactiveTrackColor: const Color(0xFF2C2A25),
-              ),
-              child: Slider(
-                value: limit.toDouble().clamp(10.0, 200.0),
-                min: 10,
-                max: 200,
-                divisions: 19,
-                onChanged: (v) => storage.setDailyLimit(v.toInt()),
-              ),
-            ),
-            Text(
-              pending > 0
-                  ? 'From tomorrow: $pending a day. Raising the limit starts tomorrow.'
-                  : 'Lowering the limit starts today.',
-              style: GoogleFonts.inter(fontSize: 13, color: pending > 0 ? AppTheme.accentOrange : AppTheme.textGrey),
-            ),
-          ],
-        );
-      });
+  /// Full-screen wheel picker, like the real app. Can be changed any time:
+  /// lower = starts today, higher = starts tomorrow.
+  Future<void> _limitSheet() async {
+    await openDailyLimitScreen(context);
+    if (mounted) setState(() {});
+  }
 
   Future<void> _appsSheet() => _sheet(t('apps_to_count'), () {
         final apps = storage.trackedApps.value;

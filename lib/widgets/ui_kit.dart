@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 import '../services/storage_service.dart';
+import '../services/backend_service.dart';
 import '../services/localization_service.dart';
 import '../theme/app_theme.dart';
 
@@ -156,7 +157,7 @@ class PillSwitch extends StatelessWidget {
   }
 }
 
-/// Round avatar with the user's initial (no photo stored on device).
+/// Round avatar: Google profile photo when signed in, otherwise the user's initial.
 class ProfileAvatar extends StatelessWidget {
   final double size;
   final VoidCallback? onTap;
@@ -167,30 +168,45 @@ class ProfileAvatar extends StatelessWidget {
     return GestureDetector(
       onTap: onTap,
       child: ValueListenableBuilder<String>(
-        valueListenable: StorageService.instance.userName,
-        builder: (context, name, _) {
-          final initial = name.trim().isEmpty ? '' : name.trim().characters.first.toUpperCase();
-          return Container(
-            width: size,
-            height: size,
-            decoration: BoxDecoration(
-              shape: BoxShape.circle,
-              gradient: const LinearGradient(
-                colors: [Color(0xFF7A4A1E), Color(0xFF3A2210)],
-                begin: Alignment.topLeft,
-                end: Alignment.bottomRight,
-              ),
-              border: Border.all(color: const Color(0xFF4A3A28), width: 1.5),
-            ),
-            child: Center(
+        valueListenable: BackendService.instance.googlePhoto,
+        builder: (context, photo, _) => ValueListenableBuilder<String>(
+          valueListenable: StorageService.instance.userName,
+          builder: (context, name, _) {
+            final initial = name.trim().isEmpty ? '' : name.trim().characters.first.toUpperCase();
+            final fallback = Center(
               child: initial.isEmpty
                   ? Icon(Icons.person_rounded, color: AppTheme.cream, size: size * 0.55)
                   : Text(initial,
                       style: GoogleFonts.outfit(
                           fontSize: size * 0.42, fontWeight: FontWeight.w800, color: AppTheme.cream)),
-            ),
-          );
-        },
+            );
+            return Container(
+              width: size,
+              height: size,
+              clipBehavior: Clip.antiAlias,
+              decoration: BoxDecoration(
+                shape: BoxShape.circle,
+                gradient: const LinearGradient(
+                  colors: [Color(0xFF7A4A1E), Color(0xFF3A2210)],
+                  begin: Alignment.topLeft,
+                  end: Alignment.bottomRight,
+                ),
+                border: Border.all(color: const Color(0xFF4A3A28), width: 1.5),
+              ),
+              child: photo.isEmpty
+                  ? fallback
+                  : Image.network(
+                      photo,
+                      width: size,
+                      height: size,
+                      fit: BoxFit.cover,
+                      // No internet / bad link: keep showing the initial.
+                      errorBuilder: (_, __, ___) => fallback,
+                      loadingBuilder: (_, child, progress) => progress == null ? child : fallback,
+                    ),
+            );
+          },
+        ),
       ),
     );
   }

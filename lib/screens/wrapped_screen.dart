@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 import '../theme/app_theme.dart';
 import '../services/storage_service.dart';
+import '../services/backend_service.dart';
 import '../widgets/share_cards.dart';
 import 'locks_screen.dart';
 
@@ -19,6 +20,25 @@ class _WrappedScreenState extends State<WrappedScreen> {
   final _page = PageController();
   int _index = 0;
   bool _lastWeek = false;
+
+  // "You vs everyone on BrainPal" (from the server; page hidden when not available)
+  Map<String, dynamic>? _compare;
+  String _compareKey = '';
+
+  void _loadCompare(DateTime anchor) {
+    final monday = DateTime(anchor.year, anchor.month, anchor.day).subtract(Duration(days: anchor.weekday - 1));
+    final today = storage.dayNow();
+    var sunday = monday.add(const Duration(days: 6));
+    if (sunday.isAfter(today)) sunday = DateTime(today.year, today.month, today.day);
+    final from = storage.formatDate(monday), to = storage.formatDate(sunday);
+    final key = '$from/$to';
+    if (key == _compareKey) return;
+    _compareKey = key;
+    _compare = null;
+    BackendService.instance.compareStats(from, to).then((r) {
+      if (mounted && _compareKey == key) setState(() => _compare = r);
+    });
+  }
 
   static const _appNames = {
     'instagram': 'Instagram',
@@ -46,6 +66,7 @@ class _WrappedScreenState extends State<WrappedScreen> {
     final today = StorageService.instance.dayNow();
     final anchor = _lastWeek ? today.subtract(const Duration(days: 7)) : today;
     final data = storage.buildWrapped(anchor);
+    _loadCompare(anchor);
     final pages = _pages(data);
 
     return Scaffold(
@@ -196,6 +217,7 @@ class _WrappedScreenState extends State<WrappedScreen> {
         _big(d.personality, ''),
         _line(d.personalityLine),
       ]),
+      if (_compare != null) _vsEveryonePage(_compare!),
       _page1('🔒', 'Lock them now. Please.', [
         _line('Make next week lighter: set a lock for your peak time.'),
         const SizedBox(height: 20),
@@ -218,6 +240,24 @@ class _WrappedScreenState extends State<WrappedScreen> {
         ),
       ]),
     ];
+  }
+
+  /// Real app: "You vs everyone on BrainPal · You scrolled less than 72% of people".
+  Widget _vsEveryonePage(Map<String, dynamic> c) {
+    final pct = (c['less_than_pct'] as num?)?.toInt() ?? 0;
+    final mine = (c['my_per_day'] as num?)?.toInt() ?? 0;
+    final all = (c['everyone_per_day'] as num?)?.toInt() ?? 0;
+    final better = pct >= 50;
+    return _page1(better ? '🏆' : '😬', 'You vs everyone on BrainPal', [
+      _line(better ? 'You scrolled less than' : 'You scrolled more than', big: true),
+      _big('${better ? pct : 100 - pct}%', 'of people'),
+      const SizedBox(height: 8),
+      _line('You: $mine reels a day'),
+      _line('Everyone: $all reels a day, on average'),
+      const SizedBox(height: 12),
+      _line(better ? 'Most brains had it worse than me 🧠' : '${100 - pct}% of brains had a better week than me',
+          color: better ? AppTheme.accentGreen : AppTheme.accentRed),
+    ]);
   }
 
   String _weekday(DateTime d) => const ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'][d.weekday - 1];

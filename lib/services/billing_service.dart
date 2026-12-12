@@ -51,6 +51,11 @@ class BillingService {
   /// Last message for the paywall ("Payment cancelled", "Pro is on!", ...).
   final ValueNotifier<String?> message = ValueNotifier<String?>(null);
 
+  /// Set when a payment was started but did not finish (cancelled / failed):
+  /// the Pro screen then offers "Try again / Start with monthly / Remind me later".
+  final ValueNotifier<AbandonedCheckout?> abandoned = ValueNotifier<AbandonedCheckout?>(null);
+  AbandonedCheckout? _lastBuy;
+
   bool _started = false;
 
   Future<void> init() async {
@@ -168,6 +173,8 @@ class BillingService {
     message.value = null;
     _pendingOfferKind = chosen == null ? null : offer;
     _pendingTrialDays = chosen?.trialDays ?? 0;
+    _lastBuy = AbandonedCheckout(productId, offer);
+    abandoned.value = null;
     AnalyticsService.instance.log('pro_buy_tap', {'product': productId, 'offer': offer ?? 'base'});
     try {
       final param = p is GooglePlayProductDetails
@@ -190,6 +197,8 @@ class BillingService {
     busy.value = true;
     message.value = null;
     _pendingOfferKind = null;
+    _lastBuy = AbandonedCheckout(kProPassId, null);
+    abandoned.value = null;
     AnalyticsService.instance.log('pro_buy_tap', {'product': kProPassId});
     try {
       // Consumable, so the pass can be bought again next month
@@ -198,6 +207,26 @@ class BillingService {
       busy.value = false;
       message.value = 'Could not open Google Play. Try again.';
     }
+  }
+
+  /// Percent off of a plan's "discount" offer (first period vs normal price). 0 = no offer.
+  int percentOff(String id) {
+    final o = discountOffer(id);
+    final first = o?.first, normal = o?.recurring;
+    if (first == null || normal == null || normal.priceAmountMicros == 0) return 0;
+    return (100 - first.priceAmountMicros * 100 / normal.priceAmountMicros).round();
+  }
+
+  /// "Remind me later" after a payment that did not finish: a notification in ~1 hour.
+  /// Returns the reminder time.
+  Future<DateTime> remindCheckoutLater() async {
+    final at = DateTime.now().add(const Duration(hours: 1));
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.setInt('checkout_remind_at_ms', at.millisecondsSinceEpoch);
+    } catch (_) {}
+    abandoned.value = null;
+    return at;
   }
 
   /// "Restore purchases": Play sends old purchases back through the stream.
@@ -225,11 +254,17 @@ class BillingService {
           break;
         case PurchaseStatus.canceled:
           busy.value = false;
-          message.value = 'Payment cancelled.';
+          if (_lastBuy != null) {
+            abandoned.value = _lastBuy;
+            AnalyticsService.instance.log('checkout_abandoned', {'product': _lastBuy!.productId});
+          } else {
+            message.value = 'Payment cancelled.';
+          }
           break;
         case PurchaseStatus.error:
           busy.value = false;
           message.value = 'Payment failed. You were not charged.';
+          if (_lastBuy != null) abandoned.value = _lastBuy;
           break;
         case PurchaseStatus.purchased:
         case PurchaseStatus.restored:
@@ -289,7 +324,12 @@ class BillingService {
       try {
         final prefs = await SharedPreferences.getInstance();
         await prefs.setString('pro_product_id', p.productID);
+        // For the "BrainPal Pro payment soon" reminder before renewal
+        await prefs.setString('pro_price', product(p.productID)?.price ?? '');
+        await prefs.remove('checkout_remind_at_ms');
       } catch (_) {}
+      _lastBuy = null;
+      abandoned.value = null;
       message.value = offerKind == 'trial' ? 'Free trial started 🎉' : 'Pro is on. Thank you! 🎉';
       AnalyticsService.instance.log('pro_purchased', {'product': p.productID, 'offer': offerKind ?? 'base'});
     } else {
@@ -324,6 +364,12 @@ class BillingService {
       until = from + Duration(days: kProPassDays).inMilliseconds;
     }
     await storage.setProUntil(until);
+    _lastBuy = null;
+    abandoned.value = null;
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.remove('checkout_remind_at_ms');
+    } catch (_) {}
     message.value = 'Pro is on for $kProPassDays days. Thank you! 🎉';
     AnalyticsService.instance.log('pro_purchased', {'product': p.productID, 'offer': 'pass'});
     busy.value = false;
@@ -354,4 +400,11 @@ class BillingService {
   }
 
   void dispose() => _sub?.cancel();
+}
+
+/// A payment that was started but not finished.
+class AbandonedCheckout {
+  final String productId;
+  final String? offer;
+  const AbandonedCheckout(this.productId, this.offer);
 }

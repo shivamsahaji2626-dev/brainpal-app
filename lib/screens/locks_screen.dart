@@ -7,6 +7,7 @@ import '../services/storage_service.dart';
 import 'challenge_screen.dart';
 import '../widgets/ui_kit.dart';
 import 'paywall_screen.dart';
+import 'daily_limit_screen.dart';
 
 /// "Blocks" tab: when reels lock (night, at my limit, all-day breaks, schedules)
 /// plus strict lock and pause. Also opened as a normal page (embedded = false).
@@ -62,7 +63,33 @@ class _LocksScreenState extends State<LocksScreen> {
     }
   }
 
+  /// Like the real app: "End early?  Reels open at 9:30 PM" -> End lock / Keep it locked.
   Future<void> _endQuickLock() async {
+    final until = (storage.lockState.value['untilMs'] as num?)?.toInt() ?? 0;
+    final opens = until > 0 ? TimeOfDay.fromDateTime(DateTime.fromMillisecondsSinceEpoch(until)).format(context) : '';
+    final end = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        backgroundColor: AppTheme.card,
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(24)),
+        title: Text(t('end_early_q'),
+            style: GoogleFonts.outfit(fontSize: 22, fontWeight: FontWeight.w800, color: AppTheme.textWhite)),
+        content: opens.isEmpty
+            ? null
+            : Text(tf('reels_open_at', {'t': opens}), style: GoogleFonts.inter(fontSize: 16, color: AppTheme.textGrey)),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx, false),
+            child: Text(t('keep_locked'), style: GoogleFonts.inter(fontWeight: FontWeight.w800, color: AppTheme.primaryPeach)),
+          ),
+          TextButton(
+            onPressed: () => Navigator.pop(ctx, true),
+            child: Text(t('end_lock'), style: GoogleFonts.inter(fontWeight: FontWeight.w700, color: AppTheme.textGrey)),
+          ),
+        ],
+      ),
+    );
+    if (end != true || !mounted) return;
     if (!await confirmTurnOffWhileLocked(context)) return;
     await storage.quickLock(null);
   }
@@ -453,54 +480,87 @@ class _LocksScreenState extends State<LocksScreen> {
     );
   }
 
-  Future<void> _limitSheet() => _sheet(t('blk_limit'), () {
-        final limit = storage.dailyLimit.value;
-        final pending = storage.pendingLimit.value;
-        return Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Row(
-              mainAxisAlignment: MainAxisAlignment.spaceBetween,
-              children: [
-                Text(t('reels_a_day'), style: GoogleFonts.inter(color: AppTheme.textGrey, fontSize: 15)),
-                Text('$limit',
-                    style: GoogleFonts.outfit(color: AppTheme.primaryPeach, fontSize: 26, fontWeight: FontWeight.w800)),
-              ],
-            ),
-            _slider(
-              value: limit.toDouble(),
-              min: 10,
-              max: 200,
-              divisions: 19,
-              onChanged: (v) => storage.setDailyLimit(v.toInt()),
-            ),
-            Text(
-              pending > 0
-                  ? 'From tomorrow: $pending a day. Raising the limit starts tomorrow.'
-                  : 'Reels close till midnight when you reach this. Lowering it starts today.',
-              style: GoogleFonts.inter(fontSize: 13, color: pending > 0 ? AppTheme.accentOrange : AppTheme.textGrey),
-            ),
-          ],
-        );
-      });
+  /// Full-screen wheel picker, like the real app. Can be changed any time:
+  /// lower = starts today, higher = starts tomorrow.
+  Future<void> _limitSheet() async {
+    await openDailyLimitScreen(context);
+    if (mounted) setState(() {});
+  }
 
-  Future<void> _nightSheet() => _sheet(t('blk_night'), () {
-        return Row(
+  /// Like the real app: "When do you sleep and wake?" with Sleep earlier / later and
+  /// Wake earlier / later (30 min steps). Tapping a time still opens the clock.
+  Future<void> _nightSheet() => _sheet(t('night_q'), () {
+        final start = storage.nightStartMin.value;
+        final endM = storage.nightEndMin.value;
+        Future<void> shift({required bool isStart, required int by}) async {
+          int wrap(int m) => ((m % 1440) + 1440) % 1440;
+          HapticFeedback.selectionClick();
+          await storage.setNightTimes(
+            startMin: isStart ? wrap(start + by) : start,
+            endMin: isStart ? endM : wrap(endM + by),
+          );
+        }
+
+        Widget block(String label, int minutes, bool isStart) => Container(
+              padding: const EdgeInsets.fromLTRB(16, 14, 16, 12),
+              decoration: BoxDecoration(color: const Color(0xFF1E1C18), borderRadius: BorderRadius.circular(20)),
+              child: Column(
+                children: [
+                  Text(label, style: GoogleFonts.inter(fontSize: 15, color: AppTheme.textGrey)),
+                  GestureDetector(
+                    onTap: () => _pickNightTime(isStart: isStart),
+                    child: Text(storage.formatMinuteOfDay(minutes),
+                        style: GoogleFonts.outfit(fontSize: 34, fontWeight: FontWeight.w800, color: AppTheme.textWhite)),
+                  ),
+                  const SizedBox(height: 8),
+                  Row(
+                    children: [
+                      Expanded(
+                        child: OutlinedButton(
+                          onPressed: () => shift(isStart: isStart, by: -30),
+                          style: OutlinedButton.styleFrom(
+                              side: const BorderSide(color: Color(0xFF3A3328)),
+                              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16))),
+                          child: Text(t(isStart ? 'sleep_earlier' : 'wake_earlier'),
+                              style: GoogleFonts.inter(fontSize: 14, fontWeight: FontWeight.w700, color: AppTheme.textWhite)),
+                        ),
+                      ),
+                      const SizedBox(width: 10),
+                      Expanded(
+                        child: OutlinedButton(
+                          onPressed: () => shift(isStart: isStart, by: 30),
+                          style: OutlinedButton.styleFrom(
+                              side: const BorderSide(color: Color(0xFF3A3328)),
+                              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16))),
+                          child: Text(t(isStart ? 'sleep_later' : 'wake_later'),
+                              style: GoogleFonts.inter(fontSize: 14, fontWeight: FontWeight.w700, color: AppTheme.textWhite)),
+                        ),
+                      ),
+                    ],
+                  ),
+                ],
+              ),
+            );
+
+        final range = '${storage.formatMinuteOfDay(start)} – ${storage.formatMinuteOfDay(endM)}';
+        return Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            Expanded(
-              child: _timeTile(
-                label: t('sleep'),
-                value: storage.formatMinuteOfDay(storage.nightStartMin.value),
-                onTap: () => _pickNightTime(isStart: true),
-              ),
-            ),
-            const SizedBox(width: 10),
-            Expanded(
-              child: _timeTile(
-                label: t('wake'),
-                value: storage.formatMinuteOfDay(storage.nightEndMin.value),
-                onTap: () => _pickNightTime(isStart: false),
-              ),
+            Text(t('night_sub'), style: GoogleFonts.inter(fontSize: 15, color: AppTheme.textGrey)),
+            const SizedBox(height: 14),
+            block(t('sleep'), start, true),
+            const SizedBox(height: 10),
+            block(t('wake'), endM, false),
+            const SizedBox(height: 14),
+            Text(
+              storage.nightLockEnabled.value
+                  ? tf('night_on_r', {'r': range})
+                  : tf('night_ready_r', {'r': range}),
+              textAlign: TextAlign.center,
+              style: GoogleFonts.inter(
+                  fontSize: 14,
+                  fontWeight: FontWeight.w700,
+                  color: storage.nightLockEnabled.value ? AppTheme.primaryPeach : AppTheme.textGrey),
             ),
           ],
         );

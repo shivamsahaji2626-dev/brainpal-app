@@ -117,6 +117,55 @@ class BrainPalAlarmReceiver : BroadcastReceiver() {
             }
         }
 
+        // "Remind me later" after a payment that did not finish (set on the Pro screen)
+        run {
+            val p = BrainPalStore.prefs(context)
+            val at = BrainPalStore.getLong(p, "flutter.checkout_remind_at_ms", 0L)
+            if (at > 0 && System.currentTimeMillis() >= at) {
+                p.edit().remove("flutter.checkout_remind_at_ms").apply()
+                if (!isPro(context)) {
+                    Notifier.show(
+                        context, Notifier.ID_TRIAL_ENDING + 1, Notifier.CH_REMINDERS,
+                        t("Your BrainPal Pro is one tap away", "आपका BrainPal Pro बस एक टैप दूर है"),
+                        t("Payment didn't finish? Pick up where you left off.", "पेमेंट पूरा नहीं हुआ? जहाँ छोड़ा था, वहीं से शुरू करें।"),
+                        route = "paywall"
+                    )
+                }
+            }
+        }
+
+        // Pro renews / ends soon (like the real app's "BrainPal Pro payment soon").
+        // Subscription: tell the price + date and how to cancel. Pay-once pass: offer to buy again.
+        run {
+            val p = BrainPalStore.prefs(context)
+            val until = BrainPalStore.getLong(p, "flutter.pro_until", 0L)
+            val nowMs = System.currentTimeMillis()
+            val trialEnd = BrainPalStore.getLong(p, "flutter.trial_end_ms", 0L)
+            val isTrialEnd = trialEnd > 0 && Math.abs(trialEnd - until) < 3 * 86_400_000L
+            if (until > nowMs && until - nowMs <= 26 * 3_600_000L && !isTrialEnd &&
+                BrainPalStore.getLong(p, "flutter.renew_reminded_for", 0L) != until) {
+                p.edit().putLong("flutter.renew_reminded_for", until).apply()
+                val date = java.text.SimpleDateFormat("d MMM", java.util.Locale.getDefault()).format(java.util.Date(until))
+                if (BrainPalStore.getBool(p, "flutter.has_pro_subscription", false)) {
+                    val price = BrainPalStore.getString(p, "flutter.pro_price", "")
+                    Notifier.show(
+                        context, Notifier.ID_TRIAL_ENDING + 2, Notifier.CH_REMINDERS,
+                        t("BrainPal Pro payment soon", "BrainPal Pro का पेमेंट जल्द"),
+                        if (price.isNotBlank()) t("$price on $date. Cancel anytime in Google Play.", "$date को $price। Google Play में कभी भी कैंसल करें।")
+                        else t("Pro renews on $date. Cancel anytime in Google Play.", "Pro $date को रिन्यू होगा। Google Play में कभी भी कैंसल करें।"),
+                        route = "manage_subscription"
+                    )
+                } else {
+                    Notifier.show(
+                        context, Notifier.ID_TRIAL_ENDING + 2, Notifier.CH_REMINDERS,
+                        t("Your Pro pass ends tomorrow", "आपका Pro पास कल खत्म होगा"),
+                        t("Buy it again to keep your locks and battles.", "लॉक और बैटल चालू रखने के लिए फिर से लें।"),
+                        route = "paywall"
+                    )
+                }
+            }
+        }
+
         if (!BrainPalStore.eventNotificationsOn(context)) return
         val limit = BrainPalStore.dailyLimit(context)
         val todayCount = BrainPalStore.todayCount(context)
@@ -184,6 +233,44 @@ class BrainPalAlarmReceiver : BroadcastReceiver() {
             }
         }
 
+        // 6b. Good day (real app's "win" nudge): stayed under the limit by 8–9 pm.
+        //     Buttons: Lock reels till morning / Rate BrainPal (rate only until rated once).
+        if (hour in 20..21 && limit > 0 && todayCount in 1..limit &&
+            !LockManager.currentState(context, todayCount).locked &&
+            BrainPalStore.firstTimeToday(context, "win_nudge")) {
+            val p = BrainPalStore.prefs(context)
+            val canRate = !BrainPalStore.getBool(p, "flutter.rating_prompt_shown", false)
+            val actions = mutableListOf(Notifier.Action(t("Lock reels till morning", "सुबह तक लॉक"), ACTION_LOCK_TONIGHT))
+            if (canRate) {
+                actions.add(Notifier.Action(t("Rate BrainPal", "BrainPal को रेट करें"), "", Notifier.playStoreIntent(context, Notifier.ID_WIN * 10 + 5)))
+                p.edit().putBoolean("flutter.rating_prompt_shown", true).apply()
+            }
+            Notifier.show(
+                context, Notifier.ID_WIN, Notifier.CH_REMINDERS,
+                t("You stayed under $limit today 🎉", "आज आप $limit से कम रहे 🎉"),
+                t("$todayCount reels. Lock reels till morning so it stays that way?",
+                    "$todayCount रील्स। सुबह तक लॉक करें ताकि ऐसा ही रहे?"),
+                route = "home", actions = actions
+            )
+        }
+
+        // 6c. Second "add the widget" reminder (real app: "See my reels at a glance"),
+        //     once, 3+ days after install, only if no widget is on the home screen.
+        run {
+            val p = BrainPalStore.prefs(context)
+            val first = BrainPalStore.getString(p, "flutter.first_use_date", "")
+            if (hour in 12..19 && first.isNotEmpty() && first <= BrainPalStore.dateOffset(-3) &&
+                !BrainPalStore.getBool(p, "flutter.widget_tip2_shown", false) && !hasAnyWidget(context)) {
+                p.edit().putBoolean("flutter.widget_tip2_shown", true).apply()
+                Notifier.show(
+                    context, Notifier.ID_WIDGET_TIP, Notifier.CH_REMINDERS,
+                    t("See my reels at a glance", "अपनी रील्स एक नज़र में देखें"),
+                    t("Add the BrainPal widget to your home screen.", "होम स्क्रीन पर BrainPal विजेट लगाएं।"),
+                    route = "add_widget"
+                )
+            }
+        }
+
         // 7. Daily wrap (21–22)
         if (hour in 21..22 && BrainPalStore.firstTimeToday(context, "daily_wrap")) {
             val minutes = BrainPalStore.getInt(BrainPalStore.prefs(context), "flutter.reels_seconds_$today", 0) / 60
@@ -209,6 +296,21 @@ class BrainPalAlarmReceiver : BroadcastReceiver() {
                 t("See how your week went.", "देखिए आपका हफ़्ता कैसा रहा।"), route = "wrapped"
             )
         }
+    }
+
+    private fun hasAnyWidget(context: Context): Boolean = try {
+        val mgr = android.appwidget.AppWidgetManager.getInstance(context)
+        listOf(ReelsWidgetProvider::class.java, ReelsWideWidgetProvider::class.java,
+            BuddyWidgetProvider::class.java, BattleWidgetProvider::class.java)
+            .any { mgr.getAppWidgetIds(android.content.ComponentName(context, it)).isNotEmpty() }
+    } catch (_: Exception) {
+        true // can't tell -> don't nag
+    }
+
+    private fun isPro(context: Context): Boolean {
+        val p = BrainPalStore.prefs(context)
+        return BrainPalStore.getBool(p, "flutter.has_pro_subscription", false) ||
+            BrainPalStore.getLong(p, "flutter.pro_until", 0L) > System.currentTimeMillis()
     }
 
     private fun brainState(count: Int): String = when {

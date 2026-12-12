@@ -48,6 +48,7 @@ class NativeBridgeService {
       'idToken': r?['idToken'] as String? ?? '',
       'email': r?['email'] as String? ?? '',
       'name': r?['name'] as String? ?? '',
+      'photo': r?['photo'] as String? ?? '',
     };
   }
 

@@ -443,6 +443,12 @@ class StorageService {
       bestStreak.value = streak;
       _prefs?.setInt('best_streak', streak);
     }
+    // For the home-screen widget: "Streak paused. Open to repair."
+    final repairable = canRepairYesterday && repairsLeftThisMonth > 0;
+    if ((_prefs?.getBool('streak_repairable') ?? false) != repairable) {
+      _prefs?.setBool('streak_repairable', repairable);
+      NativeBridgeService.instance.refreshWidget();
+    }
   }
 
   /// true when today is still under the limit (streak continues tomorrow).

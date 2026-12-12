@@ -97,7 +97,8 @@ class BrainPalAccessibilityService : AccessibilityService() {
     private var windowManager: WindowManager? = null
     private var overlayView: View? = null
     private var pillText: TextView? = null
-    private var pillBackground: GradientDrawable? = null
+    private var pillBackground: GradientDrawable? = null   // round mascot circle
+    private var pillBadgeBg: GradientDrawable? = null      // count badge under the circle
     private var pillMascot: MascotView? = null
     private var overlayParams: WindowManager.LayoutParams? = null
     @Volatile private var isOverlayAttached = false
@@ -135,6 +136,7 @@ class BrainPalAccessibilityService : AccessibilityService() {
     private var lastCountedScrollGen: Long = -1L
     private var lastPagerIndex: Int = -1
     private var lastCountedPagerIndex: Int = -1
+    private var maxCountedPagerIndex: Int = -1   // furthest reel reached (for "went back up")
     private var didSignificantVerticalMove: Boolean = false
     private var preScrollUsernameTop: Int = -1
     private var netScrollDy: Int = 0          // signed vertical movement since last counted reel
@@ -162,6 +164,7 @@ class BrainPalAccessibilityService : AccessibilityService() {
         lastCountedScrollGen = -1L
         lastPagerIndex = -1
         lastCountedPagerIndex = -1
+        maxCountedPagerIndex = -1
         didSignificantVerticalMove = false
         preScrollUsernameTop = -1
         netScrollDy = 0
@@ -182,6 +185,7 @@ class BrainPalAccessibilityService : AccessibilityService() {
         lastCountedScrollGen = scrollGeneration
         lastPagerIndex = -1
         lastCountedPagerIndex = -1
+        maxCountedPagerIndex = -1
         didSignificantVerticalMove = false
         preScrollUsernameTop = -1
         netScrollDy = 0
@@ -195,7 +199,9 @@ class BrainPalAccessibilityService : AccessibilityService() {
     private val shortsTracker = ShortsAppTracker(
         screenHeightProvider = { resources.displayMetrics.heightPixels },
         screenWidthProvider = { resources.displayMetrics.widthPixels },
-        onCount = { appKey -> main.post { commitGenericReel(appKey) } }
+        onCount = { appKey -> main.post { commitGenericReel(appKey) } },
+        isSeen = { appKey, key -> SeenReels.isSeen(this, appKey, key) },
+        markSeen = { appKey, key -> SeenReels.markSeen(this, appKey, key) }
     )
 
     // ── Nudges, milestones, roasts, session log ─────────────────────────────
@@ -205,7 +211,8 @@ class BrainPalAccessibilityService : AccessibilityService() {
             windowManager = { windowManager },
             overlayType = { overlayWindowType() },
             onLockStarted = { main.post { recheckLockNow() } },
-            exitReels = { exitReels() }
+            exitReels = { exitReels() },
+            anchorBelowBubble = { bubbleBottomOnScreen() }
         )
     }
     private var inReelsSession = false
@@ -1401,19 +1408,35 @@ class BrainPalAccessibilityService : AccessibilityService() {
         }
     }
 
+    /**
+     * Key used to remember an Instagram reel for the day: creator + caption/audio.
+     * Empty when the caption/audio is unknown (creator alone would block all their reels).
+     */
+    private fun seenKeyOf(info: ActiveReelInfo): String =
+        if (info.secondaryKey.isBlank()) "" else info.username + "|" + info.secondaryKey
+
     private fun commitReelCount(info: ActiveReelInfo, identity: String, confirmedScrollGen: Long) {
-        val newCount: Int
+        var newCount = -1
+        val seenKey = seenKeyOf(info)
         synchronized(countLock) {
             syncCountWithStorage(forceReload = false)
 
             // Guard against double-commit if state already moved on
             if (scrollGeneration != confirmedScrollGen) return
 
+            // FIX (re-count bug): scrolling back UP (swipe top -> bottom) to an older reel,
+            // or coming back down to one already seen today, must not count again.
+            val screenHeight = resources.displayMetrics.heightPixels
+            val wentBackUp = (hasDeltaInfo && netScrollDy <= -(screenHeight * 0.35).toInt()) ||
+                (lastPagerIndex >= 0 && maxCountedPagerIndex >= 0 && lastPagerIndex < maxCountedPagerIndex)
+            val alreadySeen = SeenReels.isSeen(this, BrainPalStore.APP_INSTAGRAM, seenKey)
+
             hasCountedActiveReel = true
             currentCountedUsername = identity
             currentCountedSecondary = info.secondaryKey
             lastCountedScrollGen = confirmedScrollGen
             lastCountedPagerIndex = lastPagerIndex
+            if (lastPagerIndex > maxCountedPagerIndex) maxCountedPagerIndex = lastPagerIndex
             didSignificantVerticalMove = false
             netScrollDy = 0
             hasDeltaInfo = false
@@ -1425,7 +1448,13 @@ class BrainPalAccessibilityService : AccessibilityService() {
             pendingTargetSecondary = ""
             pendingTargetScrollGen = -1L
 
+            if (wentBackUp || alreadySeen) {
+                // Known reel: it becomes the "current" reel, but the count stays the same.
+                Log.d(TAG, "Instagram reel NOT counted (back=$wentBackUp seen=$alreadySeen): $identity")
+                return
+            }
             newCount = recordReelLocked(BrainPalStore.APP_INSTAGRAM)
+            SeenReels.markSeen(this, BrainPalStore.APP_INSTAGRAM, seenKey)
         }
         Log.d(TAG, "Instagram reel counted: $identity -> $newCount")
         afterReelRecorded(newCount, BrainPalStore.APP_INSTAGRAM)
@@ -1528,14 +1557,24 @@ class BrainPalAccessibilityService : AccessibilityService() {
         }
     }
 
+    /**
+     * Bubble look (like the real app): brown circle with our mascot on top,
+     * a cream count badge under it. Badge turns orange near the limit, red over it.
+     */
     private fun applyPillColors(state: Int) {
-        val (bg, border, text) = when (state) {
-            2 -> Triple("#F22E1212", "#E2554A", "#FF8A80")
-            1 -> Triple("#F22A1A0E", "#E58A3A", "#FFB36B")
-            else -> Triple("#F21C1A16", "#3A3328", "#FFD9A8")
+        val circleBorder = when (state) {
+            2 -> "#E2554A"
+            1 -> "#E58A3A"
+            else -> "#5A2E0A"
         }
-        pillBackground?.setColor(Color.parseColor(bg))
-        pillBackground?.setStroke(dp(2).coerceAtLeast(3), Color.parseColor(border))
+        val (badgeBg, badgeBorder, text) = when (state) {
+            2 -> Triple("#FFE2554A", "#8E1F17", "#FFFFFF")
+            1 -> Triple("#FFFFB36B", "#7A3E12", "#3A1C06")
+            else -> Triple("#FFFFF1D6", "#5A2E0A", "#4A2508")
+        }
+        pillBackground?.setStroke(dp(2).coerceAtLeast(3), Color.parseColor(circleBorder))
+        pillBadgeBg?.setColor(Color.parseColor(badgeBg))
+        pillBadgeBg?.setStroke(dp(2).coerceAtLeast(3), Color.parseColor(badgeBorder))
         pillText?.setTextColor(Color.parseColor(text))
     }
 
@@ -1608,6 +1647,19 @@ class BrainPalAccessibilityService : AccessibilityService() {
         }
     }
 
+    /** Screen Y (px) of the bubble's bottom edge, so cards open right under it. -1 = no bubble. */
+    private fun bubbleBottomOnScreen(): Int {
+        val v = overlayView ?: return -1
+        if (!isOverlayAttached || v.height <= 0) return -1
+        return try {
+            val loc = IntArray(2)
+            v.getLocationOnScreen(loc)
+            loc[1] + v.height
+        } catch (_: Exception) {
+            -1
+        }
+    }
+
     /** Long-press on the pill: hide it for a while (counting continues). */
     private fun hidePillFor(ms: Long) {
         BrainPalStore.prefs(this).edit()
@@ -1634,6 +1686,7 @@ class BrainPalAccessibilityService : AccessibilityService() {
                 overlayView = null
                 pillText = null
                 pillBackground = null
+                pillBadgeBg = null
                 pillMascot = null
                 isOverlayAttached = false
                 lastDisplayedPillCount = -1
@@ -1673,40 +1726,64 @@ class BrainPalAccessibilityService : AccessibilityService() {
             }
             overlayParams = params
 
-            val bg = GradientDrawable().apply {
-                setColor(Color.parseColor("#F21C1A16"))
-                cornerRadius = dp(40).toFloat()
-                setStroke(dp(2).coerceAtLeast(3), Color.parseColor("#3A3328"))
-            }
-            pillBackground = bg
             // small | normal | large (Counter size in Profile)
             val size = BrainPalStore.getString(BrainPalStore.prefs(this), "flutter.pill_size", "normal")
             val scale = when (size) { "small" -> 0.8f; "large" -> 1.25f; else -> 1f }
             fun sp(v: Int) = (dp(v) * scale).toInt()
-            val pill = LinearLayout(this).apply {
-                orientation = LinearLayout.HORIZONTAL
-                gravity = Gravity.CENTER_VERTICAL
-                setPadding(sp(7), sp(5), sp(14), sp(5))
-                background = bg
-                elevation = dp(8).toFloat()
+
+            // Round brown circle with the mascot inside (top) ...
+            val circleSize = sp(64)
+            val bg = GradientDrawable(
+                GradientDrawable.Orientation.TL_BR,
+                intArrayOf(Color.parseColor("#8A4A1C"), Color.parseColor("#5A2E0A"))
+            ).apply {
+                shape = GradientDrawable.OVAL
+                setStroke(dp(2).coerceAtLeast(3), Color.parseColor("#5A2E0A"))
             }
+            pillBackground = bg
             val displayCount = if (cachedTodayCount < 0) 0 else cachedTodayCount
             val mascot = MascotView(this).apply {
                 setMood(MascotArt.moodFor(displayCount, BrainPalStore.dailyLimit(this@BrainPalAccessibilityService)))
             }
+            val circle = FrameLayout(this).apply {
+                background = bg
+                elevation = dp(6).toFloat()
+                addView(mascot, FrameLayout.LayoutParams(sp(46), sp(40), Gravity.CENTER))
+            }
+
+            // ... and the cream count badge overlapping its bottom edge.
+            val badgeBg = GradientDrawable().apply {
+                cornerRadius = dp(40).toFloat()
+                setColor(Color.parseColor("#FFFFF1D6"))
+                setStroke(dp(2).coerceAtLeast(3), Color.parseColor("#5A2E0A"))
+            }
+            pillBadgeBg = badgeBg
             val tv = TextView(this).apply {
                 text = displayCount.toString()
-                textSize = 20f * scale
+                textSize = 19f * scale
                 typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
                 includeFontPadding = false
+                gravity = Gravity.CENTER
+                minWidth = sp(44)
+                setPadding(sp(10), sp(4), sp(10), sp(4))
+                background = badgeBg
+                elevation = dp(8).toFloat()
             }
             lastDisplayedPillCount = displayCount
             pillText = tv
             pillMascot = mascot
-            pill.addView(mascot, LinearLayout.LayoutParams(sp(30), sp(26)))
-            pill.addView(tv, LinearLayout.LayoutParams(
-                ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT
-            ).apply { leftMargin = sp(6) })
+
+            val badgeOverlap = sp(14)
+            val pill = FrameLayout(this).apply {
+                clipChildren = false
+                clipToPadding = false
+                setPadding(sp(4), sp(2), sp(4), sp(4))
+                addView(circle, FrameLayout.LayoutParams(circleSize, circleSize, Gravity.TOP or Gravity.CENTER_HORIZONTAL))
+                addView(tv, FrameLayout.LayoutParams(
+                    ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT,
+                    Gravity.TOP or Gravity.CENTER_HORIZONTAL
+                ).apply { topMargin = circleSize - badgeOverlap })
+            }
             updatePillDisplay(displayCount, animate = false)
 
             var ix = 0; var iy = 0; var tx = 0f; var ty = 0f; var dragging = false
@@ -1764,6 +1841,7 @@ class BrainPalAccessibilityService : AccessibilityService() {
             overlayView = null
             pillText = null
             pillBackground = null
+            pillBadgeBg = null
             pillMascot = null
         }
     }

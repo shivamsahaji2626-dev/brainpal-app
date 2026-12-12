@@ -44,6 +44,26 @@ class ReelsWidgetProvider : AppWidgetProvider() {
             return PendingIntent.getActivity(context, code, launch, flags)
         }
 
+        /**
+         * Streak line like the real app's widget:
+         * "Day 1. Stay under 50 today." / "🔥 4-day streak at risk" / "Streak paused. Open to repair." /
+         * "Streak starts tonight" / "Back tomorrow" / "Try again tomorrow".
+         */
+        fun streakNote(context: Context, count: Int, limit: Int, streak: Int, locked: Boolean): String {
+            val p = BrainPalStore.prefs(context)
+            val left = limit - count
+            val firstUse = BrainPalStore.getString(p, "flutter.first_use_date", "")
+            return when {
+                locked && limit in 1..count -> "Back tomorrow"
+                streak == 0 && BrainPalStore.getBool(p, "flutter.streak_repairable", false) -> "Streak paused. Open to repair."
+                firstUse.isNotEmpty() && firstUse == BrainPalStore.today() && left >= 0 -> "Day 1. Stay under $limit today."
+                left < 0 -> "Try again tomorrow"
+                streak > 0 && left in 0..5 -> "🔥 $streak-day streak at risk"
+                streak > 0 -> "🔥 $streak-day streak"
+                else -> "Streak starts tonight"
+            }
+        }
+
         private fun buildViews(context: Context): RemoteViews {
             val p = BrainPalStore.prefs(context)
             val count = BrainPalStore.todayCount(context)
@@ -71,11 +91,8 @@ class ReelsWidgetProvider : AppWidgetProvider() {
                 else -> "${-left} over today"
             }
             // Bottom-left note: mood line + streak
-            val streakText = when {
-                lock.locked -> (if (streak > 0) "🔥 $streak-day streak" else "Come back later")
-                streak > 0 -> "$status\n🔥 $streak-day streak"
-                else -> status
-            }
+            val note = streakNote(context, count, limit, streak, lock.locked)
+            val streakText = if (lock.locked) note else "$status\n$note"
             // Background colour follows the day: violet → amber → coral → red, navy when locked.
             val bg = when {
                 lock.locked -> R.drawable.widget_bg_locked
@@ -172,7 +189,7 @@ class ReelsWideWidgetProvider : AppWidgetProvider() {
                 setProgressBar(R.id.wide_progress, 100, (fraction * 100).toInt().coerceIn(0, 100), false)
                 setTextViewText(R.id.wide_status, status)
                 setTextViewText(R.id.wide_apps, if (apps.isEmpty()) "No reels yet today" else apps)
-                setTextViewText(R.id.wide_streak, if (streak > 0) "🔥 $streak-day streak" else "Start a streak today")
+                setTextViewText(R.id.wide_streak, ReelsWidgetProvider.streakNote(context, count, limit, streak, lock.locked))
                 setImageViewBitmap(R.id.wide_mascot, MascotArt.bitmap(320, mood))
                 setOnClickPendingIntent(R.id.wide_root, ReelsWidgetProvider.launchIntent(context, 8))
             }

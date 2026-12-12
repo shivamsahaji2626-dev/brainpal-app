@@ -8,6 +8,7 @@ import '../widgets/custom_bubble.dart';
 import '../widgets/custom_checkbox_tile.dart';
 import '../widgets/primary_button.dart';
 import 'money_screen.dart';
+import 'analysing_screen.dart';
 
 class OnboardingGoalsScreen extends StatefulWidget {
   const OnboardingGoalsScreen({super.key});
@@ -127,7 +128,7 @@ class _OnboardingGoalsScreenState extends State<OnboardingGoalsScreen> {
                         context,
                         PageRouteBuilder(
                           pageBuilder: (context, animation, secondaryAnimation) =>
-                              const MoneyScreen(),
+                              const AnalysingScreen(next: MoneyScreen()),
                           transitionsBuilder: (context, animation, secondaryAnimation, child) {
                             return FadeTransition(opacity: animation, child: child);
                           },

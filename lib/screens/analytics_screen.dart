@@ -6,6 +6,9 @@ import '../services/storage_service.dart';
 import 'wrapped_screen.dart';
 import '../widgets/ui_kit.dart';
 import '../widgets/share_cards.dart';
+import 'dart:ui' show ImageFilter;
+import '../services/remote_settings.dart';
+import 'paywall_screen.dart';
 
 class AnalyticsScreen extends StatefulWidget {
   const AnalyticsScreen({super.key});
@@ -42,6 +45,53 @@ class _AnalyticsScreenState extends State<AnalyticsScreen> {
   void initState() {
     super.initState();
     storage.syncWithNative();
+  }
+
+  /// Like the real app: looking back at an older day / week is Pro, when the admin
+  /// turns it on ("Past days hour-by-hour chart"). Today stays free.
+  bool get _pastLocked =>
+      RemoteSettings.instance.pastStatsNeedPro &&
+      !storage.isPro &&
+      (_isDaily ? _dailyOffset < 0 : _weeklyOffset < 0);
+
+  Widget _lockedChart() {
+    return Stack(
+      alignment: Alignment.center,
+      children: [
+        IgnorePointer(
+          child: ImageFiltered(
+            imageFilter: ImageFilter.blur(sigmaX: 7, sigmaY: 7),
+            child: Opacity(opacity: 0.6, child: _buildRealBarChart()),
+          ),
+        ),
+        Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 18),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              const Icon(Icons.lock_rounded, color: AppTheme.primaryPeach, size: 30),
+              const SizedBox(height: 8),
+              Text(_dailyOffset == -1 && _isDaily ? t('stats_lock_yesterday') : t('stats_lock_any'),
+                  textAlign: TextAlign.center,
+                  style: GoogleFonts.inter(fontSize: 16, fontWeight: FontWeight.w700, color: AppTheme.textWhite)),
+              const SizedBox(height: 12),
+              GestureDetector(
+                onTap: () async {
+                  await openPaywall(context);
+                  if (mounted) setState(() {});
+                },
+                child: Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
+                  decoration: BoxDecoration(color: AppTheme.primaryPeach, borderRadius: BorderRadius.circular(30)),
+                  child: Text(t('stats_lock_cta'),
+                      style: GoogleFonts.inter(fontSize: 15, fontWeight: FontWeight.w800, color: const Color(0xFF5A2E0A))),
+                ),
+              ),
+            ],
+          ),
+        ),
+      ],
+    );
   }
 
   @override
@@ -116,7 +166,7 @@ class _AnalyticsScreenState extends State<AnalyticsScreen> {
                   ),
                   const SizedBox(height: 14),
 
-                  _buildRealBarChart(),
+                  _pastLocked ? _lockedChart() : _buildRealBarChart(),
                   const SizedBox(height: 16),
 
                   // ── Total reels | Time spent ──

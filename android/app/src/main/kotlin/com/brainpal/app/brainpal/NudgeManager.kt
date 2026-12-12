@@ -34,7 +34,9 @@ class NudgeManager(
     private val windowManager: () -> WindowManager?,
     private val overlayType: () -> Int,
     private val onLockStarted: () -> Unit,
-    private val exitReels: () -> Unit
+    private val exitReels: () -> Unit,
+    /** Screen Y (px) just below the floating bubble; the card opens there. -1 = unknown. */
+    private val anchorBelowBubble: () -> Int = { -1 }
 ) {
     private val main = Handler(Looper.getMainLooper())
     private var cardView: View? = null
@@ -119,7 +121,8 @@ class NudgeManager(
                     "🌙", t("It's late.", "बहुत रात हो गई है।"),
                     t("You'll be tired tomorrow.", "कल थकान होगी।"),
                     t("Lock till 7 am", "सुबह 7 तक लॉक") to { lockUntil(LockManager.nextHour(7)) },
-                    t("Keep scrolling", "चलने दो") to {}
+                    t("Keep scrolling", "चलने दो") to {},
+                    isLock = true
                 )
                 return
             }
@@ -132,14 +135,16 @@ class NudgeManager(
                     "🔁", t("Switched to ${BrainPalStore.appLabel(appKey)}?", "${BrainPalStore.appLabel(appKey)} पे आ गए?"),
                     t("Same scroll, new app.", "वही स्क्रॉल, नया ऐप।"),
                     t("Lock reels 1 hour", "1 घंटा लॉक") to { lockUntil(now + 3_600_000L) },
-                    t("Keep scrolling", "चलने दो") to {}
+                    t("Keep scrolling", "चलने दो") to {},
+                    isLock = true
                 )
             } else {
                 show(
                     "👀", t("Back already?", "फिर से आ गए?"),
                     t("Your dream is waiting.", "तुम्हारा सपना इंतज़ार कर रहा है।"),
                     t("Lock reels 1 hour", "1 घंटा लॉक") to { lockUntil(now + 3_600_000L) },
-                    t("Keep scrolling", "चलने दो") to {}
+                    t("Keep scrolling", "चलने दो") to {},
+                    isLock = true
                 )
             }
             return
@@ -191,21 +196,21 @@ class NudgeManager(
         if (todayCount > 0 && todayCount % 50 == 0 && BrainPalStore.getBool(p, "flutter.roasts_enabled", true)) {
             val (emoji, line) = Roasts.pick(BrainPalStore.language(context))
             show(
-                emoji, line, t("$todayCount reels today.", "आज $todayCount रील्स।"),
-                t("Lock reels 1 hour", "1 घंटा लॉक") to { lockUntil(now + 3_600_000L) },
-                t("Continue scrolling", "चलने दो") to {},
-                force = true, durationMs = 12_000L, big = true, roastMedia = true
+                emoji, line, t("$todayCount reels. Lock reels for today?", "$todayCount रील्स। आज के लिए लॉक करें?"),
+                t("Lock reels", "रील्स लॉक करो") to { lockUntil(LockManager.nextMidnightMs()) },
+                t("Keep scrolling", "चलने दो") to {},
+                force = true, durationMs = 12_000L, big = true, roastMedia = true, isLock = true
             )
             return
         }
         if (todayCount > 0 && todayCount % 25 == 0) {
+            // Same words as the real app's milestone card.
             show(
-                "🧠", t("You've watched $todayCount reels today.", "आज आपने $todayCount रील्स देख लीं।"),
-                if (blocker) t("Want a stricter limit? Lock reels for an hour.", "थोड़ा ब्रेक लें? 1 घंटे के लिए लॉक करें।")
-                else t("$todayCount reels are bad for your brain. Lock them?", "$todayCount रील्स दिमाग़ के लिए ठीक नहीं। लॉक करें?"),
-                t("Yes, lock reels", "हाँ, लॉक करो") to { lockUntil(now + 3_600_000L) },
-                t("Continue scrolling", "चलने दो") to {},
-                force = true
+                "🧠", t("You hit $todayCount today.", "आज $todayCount पूरी हो गईं।"),
+                t("Lock reels for today?", "आज के लिए रील्स लॉक करें?"),
+                t("Lock reels", "रील्स लॉक करो") to { lockUntil(LockManager.nextMidnightMs()) },
+                t("Keep scrolling", "चलने दो") to {},
+                force = true, isLock = true
             )
             return
         }
@@ -225,9 +230,9 @@ class NudgeManager(
             show(
                 "🎯", t("You hit $limit today.", "आज $limit पूरी हो गईं।"),
                 t("Lock reels for today?", "आज के लिए रील्स लॉक करें?"),
-                t("Lock reels", "लॉक करो") to { lockUntil(LockManager.nextMidnightMs()) },
+                t("Lock reels", "रील्स लॉक करो") to { lockUntil(LockManager.nextMidnightMs()) },
                 t("Keep scrolling", "चलने दो") to {},
-                force = true
+                force = true, isLock = true
             )
             return
         }
@@ -279,7 +284,8 @@ class NudgeManager(
                 "🪑", t("20 minutes non-stop.", "20 मिनट से लगातार।"),
                 t("Take a break?", "थोड़ा ब्रेक लें?"),
                 t("Lock reels 1 hour", "1 घंटा लॉक") to { lockUntil(now + 3_600_000L) },
-                t("Keep scrolling", "चलने दो") to {}
+                t("Keep scrolling", "चलने दो") to {},
+                isLock = true
             )
         }
     }
@@ -311,9 +317,36 @@ class NudgeManager(
         onLockStarted()
     }
 
+    /** Locks are a Pro feature only when the admin setting says so (saved by the Flutter app). */
+    private fun lockNeedsPro(): Boolean {
+        val p = BrainPalStore.prefs(context)
+        if (!BrainPalStore.getBool(p, "flutter.locks_need_pro", false)) return false
+        val pro = BrainPalStore.getBool(p, "flutter.has_pro_subscription", false) ||
+            BrainPalStore.getLong(p, "flutter.pro_until", 0L) > System.currentTimeMillis()
+        return !pro
+    }
+
+    /** Opens BrainPal on a screen (e.g. "paywall"). */
+    private fun openApp(route: String) {
+        try {
+            context.packageManager.getLaunchIntentForPackage(context.packageName)?.let {
+                it.flags = android.content.Intent.FLAG_ACTIVITY_NEW_TASK or android.content.Intent.FLAG_ACTIVITY_SINGLE_TOP
+                it.putExtra(MainActivity.EXTRA_ROUTE, route)
+                context.startActivity(it)
+            }
+        } catch (_: Exception) {
+        }
+    }
+
     // ── Card UI ──────────────────────────────────────────────────────────────
+    /**
+     * Card in the style of the real BrainPal app: a dark rounded card right under the
+     * floating bubble, white first line, orange question, one big orange button
+     * ("Lock reels", with a "Pro" chip when locks need Pro) and a grey "Keep scrolling".
+     * [emoji] is not drawn any more (the real card has none); kept for the callers.
+     */
     private fun show(
-        emoji: String,
+        @Suppress("UNUSED_PARAMETER") emoji: String,
         line1: String,
         line2: String,
         primary: Pair<String, () -> Unit>?,
@@ -321,7 +354,8 @@ class NudgeManager(
         force: Boolean = false,
         durationMs: Long = 8_000L,
         big: Boolean = false,
-        roastMedia: Boolean = false
+        roastMedia: Boolean = false,
+        isLock: Boolean = false
     ) {
         val now = System.currentTimeMillis()
         if (!force && now - lastShownMs < 2 * 60_000L) return
@@ -330,14 +364,15 @@ class NudgeManager(
             try {
                 dismissNow()
                 val wm = windowManager() ?: return@post
+                val screenW = context.resources.displayMetrics.widthPixels
 
                 val card = LinearLayout(context).apply {
                     orientation = LinearLayout.VERTICAL
-                    setPadding(dp(18), dp(16), dp(18), dp(14))
+                    gravity = Gravity.CENTER_HORIZONTAL
+                    setPadding(dp(18), dp(22), dp(18), dp(14))
                     background = GradientDrawable().apply {
-                        cornerRadius = dp(22).toFloat()
-                        setColor(Color.parseColor("#F518181B"))
-                        setStroke(dp(2), Color.parseColor("#FFB367"))
+                        cornerRadius = dp(28).toFloat()
+                        setColor(Color.parseColor("#F2161412"))
                     }
                     elevation = dp(10).toFloat()
                 }
@@ -346,10 +381,10 @@ class NudgeManager(
                 if (roastMedia) {
                     val media = FrameLayout(context)
                     val mascot = MascotView(context).apply { setMood(MascotArt.PANIC) }
-                    media.addView(mascot, FrameLayout.LayoutParams(dp(130), dp(110), Gravity.CENTER))
+                    media.addView(mascot, FrameLayout.LayoutParams(dp(110), dp(94), Gravity.CENTER))
                     mediaAnimators = RoastGif.animateMascot(mascot)
-                    card.addView(media, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(160)).apply {
-                        bottomMargin = dp(10)
+                    card.addView(media, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(130)).apply {
+                        bottomMargin = dp(12)
                     })
                     RoastGif.load(context) { gif ->
                         if (gif != null && cardView === card) {
@@ -365,50 +400,86 @@ class NudgeManager(
                     }
                 }
 
-                val top = LinearLayout(context).apply {
-                    orientation = LinearLayout.HORIZONTAL
-                    gravity = Gravity.CENTER_VERTICAL
-                }
-                top.addView(TextView(context).apply {
-                    text = emoji
-                    textSize = if (big) 42f else 30f
-                    setPadding(0, 0, dp(12), 0)
-                })
-                val texts = LinearLayout(context).apply { orientation = LinearLayout.VERTICAL }
-                texts.addView(TextView(context).apply {
+                // Line 1: white statement. Line 2: orange question.
+                card.addView(TextView(context).apply {
                     text = line1
-                    textSize = if (big) 17f else 16f
-                    typeface = Typeface.DEFAULT_BOLD
-                    setTextColor(Color.parseColor("#FCFFFA"))
+                    textSize = if (big) 18f else 20f
+                    gravity = Gravity.CENTER
+                    typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
+                    setTextColor(Color.parseColor("#FFFFFF"))
+                    setLineSpacing(0f, 1.05f)
                 })
-                texts.addView(TextView(context).apply {
+                card.addView(TextView(context).apply {
                     text = line2
-                    textSize = 14f
-                    setTextColor(Color.parseColor("#A8A69E"))
+                    textSize = 20f
+                    gravity = Gravity.CENTER
+                    typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
+                    setTextColor(Color.parseColor("#FFB36B"))
                     setPadding(0, dp(2), 0, 0)
                 })
-                top.addView(texts, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
-                card.addView(top)
 
-                if (primary != null || secondary != null) {
-                    val buttons = LinearLayout(context).apply {
+                // Big orange pill button
+                primary?.let { (label, action) ->
+                    val needsPro = isLock && lockNeedsPro()
+                    val btn = LinearLayout(context).apply {
                         orientation = LinearLayout.HORIZONTAL
-                        gravity = Gravity.END
-                        setPadding(0, dp(12), 0, 0)
+                        gravity = Gravity.CENTER
+                        background = GradientDrawable(
+                            GradientDrawable.Orientation.TOP_BOTTOM,
+                            intArrayOf(Color.parseColor("#FFE6C2"), Color.parseColor("#FFB36B"))
+                        ).apply { cornerRadius = dp(40).toFloat() }
+                        isClickable = true
+                        setOnClickListener {
+                            dismissNow()
+                            if (needsPro) openApp("paywall") else action()
+                        }
                     }
-                    secondary?.let { (label, action) ->
-                        buttons.addView(button(label, false) { dismissNow(); action() })
+                    btn.addView(TextView(context).apply {
+                        text = label
+                        textSize = 18f
+                        typeface = Typeface.DEFAULT_BOLD
+                        setTextColor(Color.parseColor("#5A2E0A"))
+                    })
+                    if (needsPro) {
+                        btn.addView(TextView(context).apply {
+                            text = "Pro"
+                            textSize = 13f
+                            typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
+                            setTextColor(Color.parseColor("#5A2E0A"))
+                            setPadding(dp(10), dp(3), dp(10), dp(3))
+                            background = GradientDrawable().apply {
+                                cornerRadius = dp(20).toFloat()
+                                setColor(Color.parseColor("#33A0652B"))
+                            }
+                        }, LinearLayout.LayoutParams(
+                            ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT
+                        ).apply { marginStart = dp(12) })
                     }
-                    primary?.let { (label, action) ->
-                        buttons.addView(button(label, true) { dismissNow(); action() },
-                            LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT)
-                                .apply { marginStart = dp(8) })
-                    }
-                    card.addView(buttons)
+                    card.addView(btn, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(56)).apply {
+                        topMargin = dp(18)
+                    })
                 }
 
+                // Grey text button
+                secondary?.let { (label, action) ->
+                    card.addView(TextView(context).apply {
+                        text = label
+                        textSize = 17f
+                        gravity = Gravity.CENTER
+                        typeface = Typeface.DEFAULT_BOLD
+                        setTextColor(Color.parseColor("#8C8780"))
+                        setPadding(dp(16), dp(12), dp(16), dp(4))
+                        isClickable = true
+                        setOnClickListener { dismissNow(); action() }
+                    }, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply {
+                        topMargin = dp(4)
+                    })
+                }
+
+                // Right under the bubble, centred, ~3/4 of the screen wide.
+                val anchor = anchorBelowBubble()
                 val params = WindowManager.LayoutParams(
-                    WindowManager.LayoutParams.MATCH_PARENT,
+                    (screenW * 0.78f).toInt(),
                     WindowManager.LayoutParams.WRAP_CONTENT,
                     overlayType(),
                     WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or
@@ -416,12 +487,14 @@ class NudgeManager(
                         WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS,
                     PixelFormat.TRANSLUCENT
                 ).apply {
-                    gravity = Gravity.BOTTOM
-                    y = dp(110)
-                    horizontalMargin = 0.04f
+                    gravity = Gravity.TOP or Gravity.CENTER_HORIZONTAL
+                    y = if (anchor > 0) anchor + dp(14) else dp(150)
                 }
+                card.alpha = 0f
+                card.translationY = -dp(12).toFloat()
                 wm.addView(card, params)
                 cardView = card
+                card.animate().alpha(1f).translationY(0f).setDuration(220).start()
 
                 val r = Runnable { dismissNow() }
                 hideRunnable = r
@@ -431,25 +504,6 @@ class NudgeManager(
             }
         }
     }
-
-    private fun button(label: String, filled: Boolean, onClick: () -> Unit): TextView =
-        TextView(context).apply {
-            text = label
-            textSize = 14f
-            typeface = Typeface.DEFAULT_BOLD
-            setPadding(dp(14), dp(9), dp(14), dp(9))
-            setTextColor(Color.parseColor(if (filled) "#2B1600" else "#FFB367"))
-            background = GradientDrawable().apply {
-                cornerRadius = dp(20).toFloat()
-                if (filled) setColor(Color.parseColor("#FFB367"))
-                else {
-                    setColor(Color.TRANSPARENT)
-                    setStroke(dp(1), Color.parseColor("#FFB367"))
-                }
-            }
-            isClickable = true
-            setOnClickListener { onClick() }
-        }
 
     fun dismiss() {
         main.post { dismissNow() }

@@ -142,7 +142,8 @@ class MainActivity : FlutterActivity() {
                                     mapOf(
                                         "idToken" to g.idToken,
                                         "email" to g.id,
-                                        "name" to (g.displayName ?: "")
+                                        "name" to (g.displayName ?: ""),
+                                        "photo" to (g.profilePictureUri?.toString() ?: "")
                                     )
                                 )
                             } catch (e: Exception) {

@@ -304,6 +304,43 @@ function createApp(db, options = {}) {
     })
   );
 
+  /**
+   * "You vs everyone on BrainPal" for Weekly Wrapped.
+   * ?from=YYYY-MM-DD&to=YYYY-MM-DD. Compares this user's reels per day with every
+   * user who synced in that range. less_than_pct = % of people who scrolled MORE.
+   * Returns enough=false when fewer than 5 people have data (the number would mean nothing).
+   */
+  app.get(
+    '/stats/compare',
+    auth,
+    wrap(async (req, res) => {
+      const re = /^\d{4}-\d{2}-\d{2}$/;
+      const from = String(req.query.from || '');
+      const to = String(req.query.to || '');
+      if (!re.test(from) || !re.test(to) || from > to) return res.status(400).json({ error: 'bad_range' });
+      const days = Math.max(1, Math.round((Date.parse(to) - Date.parse(from)) / 86400000) + 1);
+      const { rows } = await db.query(
+        `SELECT user_id, SUM(reel_count) AS total FROM daily_splits
+         WHERE stats_date >= $1 AND stats_date <= $2 GROUP BY user_id`,
+        [from, to]
+      );
+      const perDay = rows.map((r) => ({ id: r.user_id, v: Number(r.total) / days }));
+      const mine = perDay.find((r) => r.id === req.user.id);
+      const others = perDay.filter((r) => r.id !== req.user.id);
+      const myPerDay = mine ? mine.v : 0;
+      if (others.length < 5) return res.json({ enough: false, users: others.length });
+      const more = others.filter((r) => r.v > myPerDay).length;
+      const avg = others.reduce((a, r) => a + r.v, 0) / others.length;
+      res.json({
+        enough: true,
+        users: others.length,
+        my_per_day: Math.round(myPerDay),
+        everyone_per_day: Math.round(avg),
+        less_than_pct: Math.round((more / others.length) * 100),
+      });
+    })
+  );
+
   /** Deletes the account and all its data from the server. */
   app.post(
     '/account/delete',

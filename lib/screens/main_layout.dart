@@ -16,6 +16,8 @@ import '../services/storage_service.dart';
 import 'permission_screen.dart';
 import 'challenge_screen.dart';
 import 'wrapped_screen.dart';
+import 'paywall_screen.dart';
+import 'gift_box_screen.dart';
 import '../services/backend_service.dart';
 import '../widgets/pro_tour.dart';
 
@@ -70,6 +72,8 @@ class _MainLayoutState extends State<MainLayout> with WidgetsBindingObserver {
         await StorageService.instance.markProTourShown();
         if (mounted) await showProTour(context);
       }
+      // Post-setup gift box (once, only when Play has an offer and the user is not Pro)
+      if (mounted && route == null) await maybeShowSetupGift(context);
       _checkForUpdate();
       // Play Store rating popup at a happy moment (5+ days, 3+ day streak)
       Future.delayed(const Duration(seconds: 4), ReviewService.instance.maybeAsk);
@@ -133,6 +137,12 @@ class _MainLayoutState extends State<MainLayout> with WidgetsBindingObserver {
       setState(() => _currentIndex = 1);
     } else if (route == 'home') {
       setState(() => _currentIndex = 0);
+    } else if (route == 'add_widget') {
+      // From the "See my reels at a glance" notification
+      NativeBridgeService.instance.requestPinWidget(kind: 'reels');
+    } else if (route == 'paywall') {
+      // From the "Lock reels  Pro" button on the floating card
+      openPaywall(context);
     } else if (route == 'manage_subscription') {
       // From the "free trial ends tomorrow" notification
       SharedPreferences.getInstance().then(

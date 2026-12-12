@@ -22,7 +22,14 @@ const SETTING_KEYS = {
   paywall_subtitle: null,
   home_notice: null,
   integrity_mode: ['off', 'log', 'block'],
+  // Real user reviews for the Pro screen, one per line: "Name | 5 | text". Empty = no reviews shown.
+  paywall_reviews: null,
+  // Past days / weeks hour-by-hour chart only for Pro (like the real app). Turn on when Pro is live.
+  past_stats_need_pro: ['off', 'on'],
 };
+
+/** Longer limit for multi-line settings. */
+const MAX_LEN = { paywall_reviews: 3000 };
 
 const DEFAULTS = {
   require_pro_for_locks: 'default',
@@ -32,6 +39,8 @@ const DEFAULTS = {
   paywall_subtitle: '',
   home_notice: '',
   integrity_mode: 'log',
+  paywall_reviews: '',
+  past_stats_need_pro: 'off',
 };
 
 async function readSettings(db) {
@@ -307,7 +316,7 @@ function mountAdmin(app, db, { google, proProducts, password, wrap }) {
       const now = Date.now();
       for (const [key, allowed] of Object.entries(SETTING_KEYS)) {
         if (!(key in body)) continue;
-        const value = String(body[key] ?? '').trim().slice(0, 300);
+        const value = String(body[key] ?? '').trim().slice(0, MAX_LEN[key] || 300);
         if (allowed && !allowed.includes(value)) return res.status(400).json({ error: `bad_${key}` });
         await db.query(
           `INSERT INTO app_settings (key, value, updated_ms) VALUES ($1, $2, $3)
@@ -526,10 +535,12 @@ const VIEWS = {
       '<label class="f">Pro screen subtitle <span class="muted">(empty = default)</span></label><input id="s_sub" style="width:100%" maxlength="120" value="' + esc(s.paywall_subtitle) + '">' +
       '<label class="f">Play Integrity (anti-piracy)</label><select id="s_int">' + opt('off', s.integrity_mode, 'Off') + opt('log', s.integrity_mode, 'Only count (show in Overview)') + opt('block', s.integrity_mode, 'Block copies not from Play Store') + '</select>' +
       '<label class="f">Notice on Today screen <span class="muted">(empty = none, e.g. "Diwali offer: 50% off Pro!")</span></label><input id="s_notice" style="width:100%" maxlength="140" value="' + esc(s.home_notice) + '">' +
+      '<label class="f">Past days hour-by-hour chart</label><select id="s_past">' + opt('off', s.past_stats_need_pro, 'Free for everyone') + opt('on', s.past_stats_need_pro, 'Pro only (today stays free)') + '</select>' +
+      '<label class="f">Reviews on the Pro screen <span class="muted">(real reviews only, e.g. from Play Store. One per line: Name | 5 | review text. Empty = hidden)</span></label><textarea id="s_reviews" rows="6" style="width:100%" maxlength="3000">' + esc(s.paywall_reviews) + '</textarea>' +
       '<div style="margin-top:18px"><button class="btn" id="save">Save settings</button></div></div>';
     $('#save').onclick = async () => {
       try { await api('settings', {require_pro_for_locks: $('#s_req').value, best_plan: $('#s_best').value, show_monthly: $('#s_month').value,
-        paywall_title: $('#s_title').value, paywall_subtitle: $('#s_sub').value, home_notice: $('#s_notice').value, integrity_mode: $('#s_int').value}); toast('Saved. Users get it next time they open the app.'); }
+        paywall_title: $('#s_title').value, paywall_subtitle: $('#s_sub').value, home_notice: $('#s_notice').value, integrity_mode: $('#s_int').value, paywall_reviews: $('#s_reviews').value, past_stats_need_pro: $('#s_past').value}); toast('Saved. Users get it next time they open the app.'); }
       catch(e){ toast('Error: ' + e.message); }
     };
   },

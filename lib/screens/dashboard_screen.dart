@@ -224,11 +224,11 @@ class _DashboardScreenState extends State<DashboardScreen> {
     final now = DateTime.now();
     var morning = DateTime(now.year, now.month, now.day, 7);
     if (!morning.isAfter(now)) morning = morning.add(const Duration(days: 1));
+    // Same choices as the real app: 1 hour / 3 hours / Overnight (till 7 am)
     final choice = await showChoiceSheet<DateTime>(context, t('lock_for'), [
       (t('opt_1h'), now.add(const Duration(hours: 1))),
-      (t('opt_2h'), now.add(const Duration(hours: 2))),
-      (t('opt_till7'), morning),
-      (t('opt_rest_today'), DateTime(now.year, now.month, now.day + 1)),
+      (t('opt_3h'), now.add(const Duration(hours: 3))),
+      ('${t('opt_overnight')} · ${t('opt_till7')}', morning),
     ]);
     if (choice == null) return;
     await storage.quickLock(null, until: choice);
