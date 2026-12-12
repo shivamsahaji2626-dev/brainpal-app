@@ -26,6 +26,9 @@ async function main() {
     proPassId: process.env.PRO_PASS_ID,
     proPassDays: process.env.PRO_PASS_DAYS,
     adminPassword: process.env.ADMIN_PASSWORD,
+    razorpayKeyId: process.env.RAZORPAY_KEY_ID,
+    razorpayKeySecret: process.env.RAZORPAY_KEY_SECRET,
+    razorpayWebhookSecret: process.env.RAZORPAY_WEBHOOK_SECRET,
   });
   const port = parseInt(process.env.PORT, 10) || 8080;
   app.listen(port, () => console.log(`BrainPal backend listening on :${port}`));

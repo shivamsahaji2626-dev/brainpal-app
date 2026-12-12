@@ -1,8 +1,11 @@
+import 'dart:convert';
+
 import 'package:flutter/foundation.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../config.dart';
 import 'backend_service.dart';
+import 'billing_service.dart';
 
 /// Settings changed from the admin dashboard (/admin → App settings).
 /// Loaded from the server's /app/config when the app opens; the last values are kept
@@ -20,6 +23,11 @@ class RemoteSettings {
 
   /// Real reviews for the Pro screen, set in the admin dashboard (empty = section hidden).
   List<PaywallReview> reviews = const [];
+
+  /// Razorpay UPI (from /app/config "upi"): mode off | choice | test, and the plans.
+  String upiMode = 'off';
+  List<UpiPlan> upiPlans = const [];
+  bool get upiEnabled => upiMode != 'off' && upiPlans.isNotEmpty;
 
   /// Past days' hour-by-hour chart is Pro only (admin: "Past days hour-by-hour chart").
   bool pastStatsNeedPro = false;
@@ -42,6 +50,10 @@ class RemoteSettings {
     try {
       final prefs = await SharedPreferences.getInstance();
       await prefs.setBool('locks_need_pro', locksNeedPro);
+      try {
+        final u = prefs.getString('upi_config_v1');
+        if (u != null) _applyUpi(jsonDecode(u));
+      } catch (_) {}
       final saved = prefs.getStringList(_key);
       if (saved != null && saved.length >= 6) {
         _apply({
@@ -61,6 +73,11 @@ class RemoteSettings {
 
   Future<void> refresh() async {
     final cfg = await BackendService.instance.appConfig();
+    _applyUpi(cfg?['upi']);
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      if (cfg?['upi'] != null) await prefs.setString('upi_config_v1', jsonEncode(cfg!['upi']));
+    } catch (_) {}
     final s = cfg?['settings'];
     if (s is! Map) return;
     final m = s.map((k, v) => MapEntry(k.toString(), v?.toString() ?? ''));
@@ -78,6 +95,20 @@ class RemoteSettings {
         pastStatsNeedPro ? 'on' : 'off',
       ]);
     } catch (_) {}
+  }
+
+  void _applyUpi(dynamic u) {
+    if (u is! Map) return;
+    upiMode = (u['enabled'] == true) ? (u['mode']?.toString() ?? 'off') : 'off';
+    final list = u['plans'];
+    upiPlans = list is List
+        ? list
+            .whereType<Map>()
+            .map((p) => UpiPlan(p['id'].toString(), (p['rupees'] as num?)?.toInt() ?? 0, (p['days'] as num?)?.toInt() ?? 0))
+            .where((p) => p.rupees > 0)
+            .toList()
+        : const [];
+    BillingService.instance.applyUpiMode(upiEnabled ? upiMode : 'off');
   }
 
   void _apply(Map<String, String> m) {
@@ -113,4 +144,12 @@ class PaywallReview {
     }
     return out;
   }
+}
+
+/// A plan paid once with UPI (Razorpay): "year" (365 days) or "pass" (30 days).
+class UpiPlan {
+  final String id;
+  final int rupees;
+  final int days;
+  const UpiPlan(this.id, this.rupees, this.days);
 }

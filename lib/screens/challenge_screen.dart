@@ -183,7 +183,7 @@ class ChallengeRunScreen extends StatefulWidget {
   State<ChallengeRunScreen> createState() => _ChallengeRunScreenState();
 }
 
-class _ChallengeRunScreenState extends State<ChallengeRunScreen> {
+class _ChallengeRunScreenState extends State<ChallengeRunScreen> with WidgetsBindingObserver {
   StreamSubscription<AccelerometerEvent>? _sub;
   Timer? _timer;
 
@@ -230,7 +230,18 @@ class _ChallengeRunScreenState extends State<ChallengeRunScreen> {
     if (_isHold) {
       _timer = Timer.periodic(const Duration(milliseconds: 100), (_) => _tickHold());
     }
-    if (_type == ChallengeType.nfc) _startNfc();
+    if (_type == ChallengeType.nfc) {
+      WidgetsBinding.instance.addObserver(this);
+      _startNfc();
+    }
+  }
+
+  bool _nfcListening = false;
+
+  /// Coming back from NFC settings (or anywhere): check again and start reading.
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed && _type == ChallengeType.nfc && !_done) _startNfc();
   }
 
   Future<void> _startNfc() async {
@@ -241,8 +252,12 @@ class _ChallengeRunScreenState extends State<ChallengeRunScreen> {
       _nfcEnabled = st['enabled'] == true;
     });
     if (_nfcSupported && _nfcEnabled) {
-      NativeBridgeService.instance.nfcTag.addListener(_onNfcTag);
-      await NativeBridgeService.instance.startNfc();
+      if (!_nfcListening) {
+        _nfcListening = true;
+        NativeBridgeService.instance.nfcTag.addListener(_onNfcTag);
+      }
+      final ok = await NativeBridgeService.instance.startNfc();
+      if (!ok && mounted) setState(() => _nfcEnabled = false);
     }
   }
 
@@ -257,6 +272,7 @@ class _ChallengeRunScreenState extends State<ChallengeRunScreen> {
     _timer?.cancel();
     _page.dispose();
     if (_type == ChallengeType.nfc) {
+      WidgetsBinding.instance.removeObserver(this);
       NativeBridgeService.instance.nfcTag.removeListener(_onNfcTag);
       NativeBridgeService.instance.stopNfc();
     }

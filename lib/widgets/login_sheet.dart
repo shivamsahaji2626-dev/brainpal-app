@@ -93,10 +93,11 @@ class _LoginSheetState extends State<_LoginSheet> {
       if (restored) {
         // New phone / reinstall: bring back progress from the cloud backup.
         try {
-          await backend.restoreBackup();
+          await backend.restoreEverything();
         } catch (_) {}
       } else {
         try {
+          await backend.restoreHistoryFromServer();
           await backend.uploadBackup();
         } catch (_) {}
       }

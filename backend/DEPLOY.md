@@ -195,3 +195,28 @@ DATABASE_URL=postgres://... PUBLIC_URL=http://localhost:8080 npm start
 | POST | `/account/delete` | Saara data delete |
 | POST | `/vote/cast`, GET `/invite/get_vote_summary` | "Dost guess karein main kaunsa app scroll karta hoon" |
 | GET | `/app/config` | Update check |
+
+## 12. UPI payments with Razorpay (QR, UPI apps, "Ask Parent to Scan & Pay")
+
+How it works: in India Google allows **User Choice Billing**. When a user buys Pro,
+Google shows a choice screen: *Google Play* or *BrainPal UPI*. If they pick UPI, the app
+opens our Razorpay checkout (UPI app / QR / share link). After payment the server adds
+the Pro days and reports the sale to Google (Google still takes a fee, 4% lower).
+
+1. **Razorpay keys** – Razorpay Dashboard → Account & Settings → API Keys → Generate.
+   In Render → Environment add `RAZORPAY_KEY_ID` and `RAZORPAY_KEY_SECRET` (secret: never in GitHub).
+   Also turn on **QR Codes** and **Payment Links** for your Razorpay account if they are not on.
+2. **Webhook** – Razorpay Dashboard → Webhooks → Add:
+   URL `https://<your server>/pay/razorpay/webhook`, events `qr_code.credited` and
+   `payment_link.paid`, pick a secret and put the same secret in Render as `RAZORPAY_WEBHOOK_SECRET`.
+3. **Prices** – Admin → App settings → UPI price: 1 year (₹) and 30-day pass (₹).
+4. **Test first** – Admin → UPI payments → *TEST only*. A "Pay with UPI · QR (test)" button
+   appears on the Pro screen. Use Razorpay **test keys** (`rzp_test_...`) while testing.
+   Do **not** publish the app with TEST on: Google does not allow a payment button outside its choice screen.
+5. **Google approval** – Play Console → Policy → *User choice billing* (India): fill the
+   declaration + enrolment form for the app. The service account (section 7) must have
+   access to the app; the server uses it to report every UPI sale
+   (`externalTransactions` API).
+6. **Go live** – after Google approves: switch Razorpay to **live keys**, then
+   Admin → UPI payments → *On – Google choice screen*. The app shows Google's choice
+   screen next time it opens.

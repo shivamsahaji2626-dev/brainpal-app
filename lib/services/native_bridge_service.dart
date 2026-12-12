@@ -379,6 +379,9 @@ class NativeBridgeService {
     }
   }
 
+  /// After a cloud restore: the counting service reloads today's count from storage.
+  Future<void> reloadCount() async => _call<bool>('reloadCount');
+
   Future<void> resetReelsCount() async {
     try {
       await _channel.invokeMethod('resetReelsCount');

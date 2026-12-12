@@ -12,6 +12,7 @@ import '../theme/app_theme.dart';
 import '../widgets/login_sheet.dart';
 import '../widgets/brain_mascot_avatar.dart';
 import '../widgets/ui_kit.dart';
+import 'upi_checkout_screen.dart';
 
 /// Opens the Pro screen when a Pro-only feature is used without Pro.
 /// Returns true when the user may go on (Pro, or Pro locks switched off in config).
@@ -58,6 +59,7 @@ class _PaywallScreenState extends State<PaywallScreen> {
     AnalyticsService.instance.trace('paywall_load', () => billing.init().then((_) => billing.loadProducts()));
     billing.message.addListener(_onMessage);
     billing.abandoned.addListener(_onAbandoned);
+    billing.upiChoice.addListener(_onUpiChoice);
     AnalyticsService.instance.log('paywall_view');
     SharedPreferences.getInstance().then((p) {
       if (mounted) setState(() => _proSku = p.getString('pro_product_id') ?? '');
@@ -70,7 +72,21 @@ class _PaywallScreenState extends State<PaywallScreen> {
   void dispose() {
     billing.message.removeListener(_onMessage);
     billing.abandoned.removeListener(_onAbandoned);
+    billing.upiChoice.removeListener(_onUpiChoice);
     super.dispose();
+  }
+
+  /// Google's choice screen -> user picked "BrainPal UPI": open our Razorpay checkout.
+  /// Monthly maps to the 30-day pass, yearly to "pay once for 1 year".
+  Future<void> _onUpiChoice() async {
+    final c = billing.upiChoice.value;
+    if (c == null || !mounted) return;
+    billing.upiChoice.value = null;
+    final plans = remote.upiPlans.map((p) => p.id).toList();
+    var plan = c.productId == kProMonthlyId ? 'pass' : 'year';
+    if (!plans.contains(plan) && plans.isNotEmpty) plan = plans.first;
+    final ok = await openUpiCheckout(context, plan: plan, externalToken: c.externalTransactionToken);
+    if (ok && mounted) Navigator.of(context).maybePop();
   }
 
   bool _abandonSheetOpen = false;
@@ -255,6 +271,19 @@ class _PaywallScreenState extends State<PaywallScreen> {
                             onTap: () => billing.buy(_selected, offer: trial != null ? 'trial' : null),
                           );
                         }),
+                  // TEST mode only (admin): try the Razorpay UPI checkout before Google
+                  // approves User Choice Billing. Never leave this on for a public release.
+                  if (remote.upiMode == 'test' && remote.upiEnabled) ...[
+                    const SizedBox(height: 10),
+                    OutlineWideButton(
+                      label: t('upi_test_button'),
+                      icon: Icons.qr_code_2_rounded,
+                      onTap: () async {
+                        final ok = await openUpiCheckout(context, plan: _selected == kProMonthlyId ? 'pass' : 'year');
+                        if (ok && context.mounted) Navigator.of(context).maybePop();
+                      },
+                    ),
+                  ],
                   const SizedBox(height: 8),
                   Center(
                     child: TextButton(

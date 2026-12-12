@@ -56,6 +56,47 @@ class BillingService {
   final ValueNotifier<AbandonedCheckout?> abandoned = ValueNotifier<AbandonedCheckout?>(null);
   AbandonedCheckout? _lastBuy;
 
+  /// User Choice Billing (India): the user picked "BrainPal UPI" on Google's choice
+  /// screen. The Pro screen then opens the UPI checkout with this token.
+  final ValueNotifier<UpiChoice?> upiChoice = ValueNotifier<UpiChoice?>(null);
+  String _upiMode = 'off';
+  String _appliedMode = '';
+  StreamSubscription<GooglePlayUserChoiceDetails>? _choiceSub;
+
+  /// Called with the admin's UPI mode. "choice" turns on Google's choice screen
+  /// (only after Google approved User Choice Billing for the app).
+  void applyUpiMode(String mode) {
+    _upiMode = mode;
+    if (_started) _applyBillingChoice();
+  }
+
+  Future<void> _applyBillingChoice() async {
+    final want = _upiMode == 'choice' ? 'choice' : 'play';
+    if (want == _appliedMode) return;
+    if (want == 'play' && _appliedMode.isEmpty) {
+      _appliedMode = 'play'; // Play billing is the default: nothing to change
+      return;
+    }
+    _appliedMode = want;
+    try {
+      final add = _iap.getPlatformAddition<InAppPurchaseAndroidPlatformAddition>();
+      if (want == 'choice') {
+        await add.setBillingChoice(BillingChoiceMode.userChoiceBilling);
+        _choiceSub ??= add.userChoiceDetailsStream.listen((d) {
+          busy.value = false;
+          final pid = d.products.isNotEmpty ? d.products.first.id : '';
+          upiChoice.value = UpiChoice(d.externalTransactionToken, pid);
+          AnalyticsService.instance.log('upi_chosen', {'product': pid});
+        });
+      } else {
+        await add.setBillingChoice(BillingChoiceMode.playBillingOnly);
+      }
+      if (available.value) await loadProducts();
+    } catch (_) {
+      _appliedMode = '';
+    }
+  }
+
   bool _started = false;
 
   Future<void> init() async {
@@ -63,6 +104,7 @@ class BillingService {
     _started = true;
     try {
       _sub = _iap.purchaseStream.listen(_onPurchases, onError: (_) {});
+      await _applyBillingChoice();
       available.value = await _iap.isAvailable();
       if (available.value) await loadProducts();
     } catch (_) {
@@ -407,4 +449,11 @@ class AbandonedCheckout {
   final String productId;
   final String? offer;
   const AbandonedCheckout(this.productId, this.offer);
+}
+
+/// Google's choice screen result: pay with BrainPal UPI instead of Google Play.
+class UpiChoice {
+  final String externalTransactionToken;
+  final String productId;
+  const UpiChoice(this.externalTransactionToken, this.productId);
 }

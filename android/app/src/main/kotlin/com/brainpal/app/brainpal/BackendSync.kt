@@ -56,6 +56,7 @@ object BackendSync {
             try {
                 syncDay(appContext, baseUrl, token, BrainPalStore.today())
                 fetchExtras(appContext, baseUrl, token)
+                maybeFullBackup(appContext, baseUrl, token)
 
                 // Make sure yesterday's final number reached the server once
                 val yesterday = BrainPalStore.dateOffset(-1)
@@ -70,6 +71,48 @@ object BackendSync {
             } finally {
                 inFlight = false
             }
+        }
+    }
+
+    // Keys that belong to this install only (same list as StorageService._noBackupKey in Flutter).
+    private val NO_BACKUP = Regex(
+        "^(backend_|last_cloud_backup_ms|native_backup_ms|history_merged_v1|synced_final_date|native_|" +
+            "has_pro_subscription|pro_until|reels_count_today|today_reels|last_reel_date|reels_seconds_today|" +
+            "autostart_granted|fallback_active|upi_config_v1|locks_need_pro|counting_stopped_notified_ms|" +
+            "battle_board_|cooldown_until|manual_lock_until|blocking_paused_until|pill_hidden_until|bonus_|" +
+            "last_app_open_ms|found_via_sent|once_|checkout_remind_at_ms)"
+    )
+    private const val BACKUP_EVERY_MS = 20 * 60_000L
+
+    /**
+     * Full cloud backup from the counting service itself (every ~20 min while reels are
+     * being counted), so EVERYTHING — hour-by-hour, sessions, per-app counts, streak,
+     * settings — is on the server even if the BrainPal app is never opened.
+     * Only for users signed in with Google (that is how a new phone finds the backup).
+     */
+    private fun maybeFullBackup(context: Context, baseUrl: String, token: String) {
+        val p = BrainPalStore.prefs(context)
+        if (BrainPalStore.getString(p, "flutter.backend_google_email").isBlank()) return
+        val now = System.currentTimeMillis()
+        val last = maxOf(
+            BrainPalStore.getLong(p, "flutter.native_backup_ms", 0L),
+            BrainPalStore.getLong(p, "flutter.last_cloud_backup_ms", 0L)
+        )
+        if (now - last < BACKUP_EVERY_MS) return
+        val data = JSONObject()
+        for ((fullKey, v) in p.all) {
+            if (!fullKey.startsWith("flutter.")) continue
+            val k = fullKey.removePrefix("flutter.")
+            if (NO_BACKUP.containsMatchIn(k)) continue
+            when (v) {
+                is Long, is Int, is Boolean, is String -> data.put(k, v)
+                is Float -> data.put(k, v.toDouble())
+                else -> {}
+            }
+        }
+        val body = JSONObject().put("data", data).toString()
+        if (post("$baseUrl/backup/upload", token, body)) {
+            p.edit().putLong("flutter.native_backup_ms", now).apply()
         }
     }
 

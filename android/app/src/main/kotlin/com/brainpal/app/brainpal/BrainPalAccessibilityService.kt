@@ -56,6 +56,18 @@ class BrainPalAccessibilityService : AccessibilityService() {
             }
         }
 
+        /** Backup restored: forget the cached count and read today's count from storage again. */
+        fun reloadCount() {
+            serviceInstance?.let { service ->
+                synchronized(service.countLock) {
+                    service.cachedTodayCount = -1
+                    service.lastCountDate = ""
+                    service.syncCountWithStorage(forceReload = true)
+                }
+                service.main.post { service.updatePillDisplay(maxOf(0, service.cachedTodayCount), animate = false) }
+            }
+        }
+
         /** Flutter changed limit / lock settings: re-check the lock right away. */
         fun onSettingsChanged() {
             serviceInstance?.let { service ->

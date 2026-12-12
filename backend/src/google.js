@@ -242,8 +242,43 @@ function createGoogle({ serviceAccountJson, packageName, firebaseProjectId, fetc
     return { productId, basePlanId, regionCode, price: value, currency: rc.price.currencyCode };
   }
 
+  /**
+   * User Choice Billing (India): every purchase paid outside Google Play (our Razorpay UPI)
+   * must be reported to Google with the externalTransactionToken the app got from the
+   * choice screen. amountPaise includes 18% GST.
+   * https://developers.google.com/android-publisher/api-ref/rest/v3/externaltransactions
+   */
+  async function reportExternalTransaction({ id, amountPaise, externalTransactionToken, timeMs }) {
+    const token = await accessToken(SCOPE_PLAY);
+    const total = Math.round(Number(amountPaise) * 10000); // paise -> micros
+    const preTax = Math.round(total / 1.18);
+    const body = {
+      originalPreTaxAmount: { priceMicros: String(preTax), currency: 'INR' },
+      originalTaxAmount: { priceMicros: String(total - preTax), currency: 'INR' },
+      transactionTime: new Date(timeMs || Date.now()).toISOString(),
+      oneTimeTransaction: { externalTransactionToken },
+      userTaxAddress: { regionCode: 'IN' },
+    };
+    const r = await doFetch(
+      `https://androidpublisher.googleapis.com/androidpublisher/v3/applications/${encodeURIComponent(
+        packageName
+      )}/externalTransactions?externalTransactionId=${encodeURIComponent(id)}`,
+      {
+        method: 'POST',
+        headers: { authorization: `Bearer ${token}`, 'content-type': 'application/json' },
+        body: JSON.stringify(body),
+      }
+    );
+    if (!r.ok && r.status !== 409) {
+      const text = await r.text().catch(() => '');
+      throw Object.assign(new Error('play_report_failed'), { status: 502, detail: text.slice(0, 300) });
+    }
+    return true;
+  }
+
   return {
     configured: !!sa,
+    reportExternalTransaction,
     pushConfigured: !!sa && !!projectId,
     verifySubscription,
     verifyProduct,

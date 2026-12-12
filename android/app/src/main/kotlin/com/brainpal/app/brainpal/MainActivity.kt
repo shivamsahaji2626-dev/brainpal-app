@@ -43,11 +43,14 @@ class MainActivity : FlutterActivity() {
 
     override fun onPause() {
         super.onPause()
-        stopNfc()
+        isResumedNow = false
+        disableReader() // keeps nfcWanted: reading starts again in onResume
     }
 
     override fun onResume() {
         super.onResume()
+        isResumedNow = true
+        if (nfcWanted) enableReader()
         hidePermissionHint()
         try {
             val live = BrainPalAccessibilityService.currentTodayCount
@@ -62,32 +65,64 @@ class MainActivity : FlutterActivity() {
     }
 
     // ── NFC "tap any card" challenge ─────────────────────────────────────────
+    // FIX: reader mode only works while this screen is in front (resumed). Before, it was
+    // switched off in onPause (notification shade, NFC settings, any popup) and never
+    // switched back on, and starting it while the screen was not resumed failed silently.
+    // Now the challenge "wants" NFC until it ends, and onResume turns reading back on.
+    private var nfcWanted = false
     private var nfcReading = false
+    private var isResumedNow = false
+    private var lastTagMs = 0L
 
+    /** true = NFC is on and we will read cards while this screen is in front. */
     private fun startNfc(): Boolean {
         val adapter = android.nfc.NfcAdapter.getDefaultAdapter(this) ?: return false
         if (!adapter.isEnabled) return false
+        nfcWanted = true
+        if (isResumedNow) enableReader()
+        return true
+    }
+
+    private fun enableReader() {
+        if (nfcReading || !nfcWanted) return
+        val adapter = android.nfc.NfcAdapter.getDefaultAdapter(this) ?: return
+        if (!adapter.isEnabled) return
         val flags = android.nfc.NfcAdapter.FLAG_READER_NFC_A or
             android.nfc.NfcAdapter.FLAG_READER_NFC_B or
             android.nfc.NfcAdapter.FLAG_READER_NFC_F or
             android.nfc.NfcAdapter.FLAG_READER_NFC_V or
-            android.nfc.NfcAdapter.FLAG_READER_SKIP_NDEF_CHECK or
-            android.nfc.NfcAdapter.FLAG_READER_NO_PLATFORM_SOUNDS
-        adapter.enableReaderMode(this, { tag ->
-            // We never read card numbers: only "a card was tapped"
-            val id = tag?.id?.joinToString("") { String.format("%02x", it) } ?: ""
-            runOnUiThread {
-                try { methodChannel?.invokeMethod("onNfcTag", id.take(4)) } catch (_: Throwable) {}
-            }
-        }, flags, null)
-        nfcReading = true
-        return true
+            android.nfc.NfcAdapter.FLAG_READER_SKIP_NDEF_CHECK
+        val extras = android.os.Bundle().apply {
+            // Ask the card more often, so a quick tap is not missed
+            putInt(android.nfc.NfcAdapter.EXTRA_READER_PRESENCE_CHECK_DELAY, 250)
+        }
+        try {
+            adapter.enableReaderMode(this, { tag ->
+                // We never read card numbers: only "a card was tapped"
+                val now = System.currentTimeMillis()
+                if (now - lastTagMs < 1500) return@enableReaderMode // same tap seen twice
+                lastTagMs = now
+                val id = tag?.id?.joinToString("") { String.format("%02x", it) } ?: ""
+                runOnUiThread {
+                    try { methodChannel?.invokeMethod("onNfcTag", id.take(4)) } catch (_: Throwable) {}
+                }
+            }, flags, extras)
+            nfcReading = true
+        } catch (_: Exception) {
+            nfcReading = false
+        }
     }
 
-    private fun stopNfc() {
+    private fun disableReader() {
         if (!nfcReading) return
         try { android.nfc.NfcAdapter.getDefaultAdapter(this)?.disableReaderMode(this) } catch (_: Exception) {}
         nfcReading = false
+    }
+
+    /** The challenge ended or was closed. */
+    private fun stopNfc() {
+        nfcWanted = false
+        disableReader()
     }
 
     // ── Share a PNG (share cards) ────────────────────────────────────────────
@@ -826,6 +861,11 @@ class MainActivity : FlutterActivity() {
                     val reels = call.argument<Int>("reels") ?: LockManager.CHALLENGE_BONUS_REELS
                     LockManager.grantChallengeUnlock(this, reels)
                     BrainPalAccessibilityService.onSettingsChanged()
+                    ReelsWidgetProvider.refresh(this)
+                    result.success(true)
+                }
+                "reloadCount" -> {
+                    BrainPalAccessibilityService.reloadCount()
                     ReelsWidgetProvider.refresh(this)
                     result.success(true)
                 }

@@ -23,7 +23,7 @@
         android:name="${applicationName}"
         android:icon="@mipmap/ic_launcher"
         android:roundIcon="@mipmap/ic_launcher_round"
-        android:allowBackup="false">
+        android:allowBackup="true">
         <!-- Firebase push: channel + icon used for messages from the server -->
         <meta-data
             android:name="com.google.firebase.messaging.default_notification_channel_id"

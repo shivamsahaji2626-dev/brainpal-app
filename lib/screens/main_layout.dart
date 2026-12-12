@@ -72,6 +72,15 @@ class _MainLayoutState extends State<MainLayout> with WidgetsBindingObserver {
         await StorageService.instance.markProTourShown();
         if (mounted) await showProTour(context);
       }
+      // Signed-in users: once, pull the day-by-day history the server already has
+      // (fixes phones that were reinstalled before this was added), then back up.
+      SharedPreferences.getInstance().then((p) async {
+        if (BackendService.instance.googleEmail.value.isNotEmpty && p.getBool('history_merged_v1') != true) {
+          final n = await BackendService.instance.restoreHistoryFromServer();
+          if (n >= 0) await p.setBool('history_merged_v1', true);
+        }
+        await BackendService.instance.autoBackup();
+      });
       // Post-setup gift box (once, only when Play has an offer and the user is not Pro)
       if (mounted && route == null) await maybeShowSetupGift(context);
       _checkForUpdate();
@@ -175,6 +184,9 @@ class _MainLayoutState extends State<MainLayout> with WidgetsBindingObserver {
     if (state == AppLifecycleState.resumed) {
       StorageService.instance.syncWithNative();
       _verifyPermissions();
+    } else if (state == AppLifecycleState.paused) {
+      // Leaving the app: save the latest counts to the cloud (signed-in users)
+      BackendService.instance.autoBackup();
     }
   }
 

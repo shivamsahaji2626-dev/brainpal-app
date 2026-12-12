@@ -276,6 +276,20 @@ class BackendService {
     await _prefs?.remove('backend_google_photo');
   }
 
+  /// Backs up quietly when signed in with Google: at most every 15 min (or [force]).
+  /// Called when the app goes to the background and when it opens, so a reinstall
+  /// brings back up-to-date counts after Google sign-in.
+  Future<void> autoBackup({bool force = false}) async {
+    if (!isConfigured || !isRegistered || googleEmail.value.isEmpty) return;
+    final last = _prefs?.getInt('last_cloud_backup_ms') ?? 0;
+    final now = DateTime.now().millisecondsSinceEpoch;
+    if (!force && now - last < 15 * 60 * 1000) return;
+    try {
+      await uploadBackup();
+      await _prefs?.setInt('last_cloud_backup_ms', now);
+    } catch (_) {}
+  }
+
   Future<int> uploadBackup() async {
     final data = StorageService.instance.exportBackup();
     await _request('POST', '/backup/upload', body: {'data': data});
@@ -283,6 +297,31 @@ class BackendService {
   }
 
   /// Restores settings + history from the cloud. Returns number of values restored (0 = no backup).
+  /// Brings back the day-by-day counts the server has (battle sync).
+  /// Returns days merged, or -1 when the server could not be reached.
+  Future<int> restoreHistoryFromServer() async {
+    if (!isConfigured || !isRegistered) return -1;
+    try {
+      final r = await _request('GET', '/stats/my_history');
+      final days = (r is Map ? r['days'] : null);
+      if (days is! List) return -1;
+      return StorageService.instance.mergeServerHistory(days.whereType<Map>().toList());
+    } catch (_) {
+      return -1;
+    }
+  }
+
+  /// Everything after Google sign-in on a new phone / reinstall: backup + server history.
+  Future<int> restoreEverything() async {
+    var n = 0;
+    try {
+      n += await restoreBackup();
+    } catch (_) {}
+    final h = await restoreHistoryFromServer();
+    if (h > 0) n += h;
+    return n;
+  }
+
   Future<int> restoreBackup() async {
     final res = await _request('GET', '/backup/download');
     final data = res['data'];
@@ -316,7 +355,6 @@ class BackendService {
     } catch (_) {}
   }
 
-  /// {latest_version_code, min_version_code, play_store_url, update_message}
   /// "You vs everyone on BrainPal" for a date range (Weekly Wrapped). null = no server / not enough data.
   Future<Map<String, dynamic>?> compareStats(String from, String to) async {
     if (!isConfigured || !isRegistered) return null;
@@ -327,6 +365,22 @@ class BackendService {
     return null;
   }
 
+  /// Razorpay UPI: starts a payment. method "qr" -> url is the QR image; "link" -> url is
+  /// the payment page (UPI apps) that can also be shared with a parent.
+  /// Returns {ref, method, url, rupees, days, expires_ms}.
+  Future<Map<String, dynamic>> upiStart(String plan, String method, {String externalToken = ''}) async {
+    final r = await _request('POST', '/pay/upi/start',
+        body: {'plan': plan, 'method': method, 'external_transaction_token': externalToken});
+    return Map<String, dynamic>.from(r as Map);
+  }
+
+  /// {paid, pro_until}
+  Future<Map<String, dynamic>> upiStatus(String ref) async {
+    final r = await _request('GET', '/pay/upi/status', query: {'ref': ref});
+    return Map<String, dynamic>.from(r as Map);
+  }
+
+  /// {latest_version_code, min_version_code, play_store_url, update_message}
   Future<Map<String, dynamic>?> appConfig() async {
     if (!isConfigured) return null;
     try {

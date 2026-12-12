@@ -38,7 +38,7 @@ class _AccountScreenState extends State<AccountScreen> {
   Future<void> _google() => _run(() async {
         final restored = await backend.signInWithGoogle();
         if (restored) {
-          final n = await backend.restoreBackup();
+          final n = await backend.restoreEverything();
           _snack(n > 0 ? 'Welcome back! Your progress was restored.' : 'Signed in. No backup found yet.');
         } else {
           await backend.uploadBackup();
@@ -163,7 +163,7 @@ class _AccountScreenState extends State<AccountScreen> {
                       _snack('Backed up $n items ☁️');
                     })),
                 _button('Restore from backup', Icons.cloud_download_rounded, () => _run(() async {
-                      final n = await backend.restoreBackup();
+                      final n = await backend.restoreEverything();
                       _snack(n > 0 ? 'Restored $n items.' : 'No backup found.');
                     })),
                 _button('Logout', Icons.logout_rounded, _logout),

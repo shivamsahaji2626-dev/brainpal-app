@@ -37,7 +37,7 @@ class _CreateAccountScreenState extends State<CreateAccountScreen> {
       setState(() => _isSigningIn = true);
       try {
         final restored = await backend.signInWithGoogle();
-        if (restored) await backend.restoreBackup();
+        if (restored) await backend.restoreEverything();
         await storage.saveUserProfile(name: backend.myName.value, email: backend.googleEmail.value);
         if (!context.mounted) return;
         ScaffoldMessenger.of(context).showSnackBar(

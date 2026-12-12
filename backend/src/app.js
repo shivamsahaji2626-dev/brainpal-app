@@ -9,6 +9,7 @@
 const crypto = require('crypto');
 const express = require('express');
 const { createGoogle } = require('./google');
+const { createRazorpay } = require('./razorpay');
 const { mountAdmin, readSettings } = require('./admin');
 
 const ID_ALPHABET = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789'; // no 0/O/1/I/L
@@ -72,7 +73,9 @@ function rateLimiter({ windowMs, max }) {
 function createApp(db, options = {}) {
   const app = express();
   app.set('trust proxy', true);
-  app.use(express.json({ limit: '64kb' }));
+  // Keep the raw body too: the Razorpay webhook signature is checked on the exact bytes.
+  // 3 MB: full cloud backups (every count, hour-by-hour, sessions, settings) grow with use.
+  app.use(express.json({ limit: '3mb', verify: (req, res, buf) => { req.rawBody = buf; } }));
 
   const playStoreUrl =
     options.playStoreUrl || 'https://play.google.com/store/apps/details?id=com.brainpal.app.brainpal';
@@ -92,6 +95,15 @@ function createApp(db, options = {}) {
       packageName: options.androidPackage || 'com.brainpal.app.brainpal',
       firebaseProjectId: options.firebaseProjectId,
     });
+  // Razorpay UPI (QR / payment link). Tests pass options.razorpay.
+  const rzp =
+    options.razorpay ||
+    createRazorpay({
+      keyId: options.razorpayKeyId,
+      keySecret: options.razorpayKeySecret,
+      webhookSecret: options.razorpayWebhookSecret,
+    });
+
   const proProducts = String(options.proProductIds || 'brainpal_pro_monthly,brainpal_pro_yearly')
     .split(',')
     .map((s) => s.trim())
@@ -222,8 +234,145 @@ function createApp(db, options = {}) {
       billing_verified: !!google.configured,
       pro_product_ids: proProducts,
       push_enabled: !!google.pushConfigured,
+      upi: upiInfo(settings),
     });
   }));
+
+  // ── Razorpay UPI (User Choice Billing, India) ──────────────────────────────
+  /**
+   * Plans paid once with UPI: "year" (365 days, "Pay once for 1 year. No renewal.")
+   * and "pass" (PRO_PASS_DAYS days). Prices in rupees come from the admin dashboard.
+   * mode: off | choice (Google's choice screen, needs Google's approval) | test (button on
+   * the Pro screen, ONLY for testing before approval).
+   */
+  function upiInfo(settings) {
+    const mode = rzp.configured ? settings.upi_payments || 'off' : 'off';
+    const plans = [];
+    const year = parseInt(settings.rzp_price_year, 10);
+    const pass = parseInt(settings.rzp_price_pass, 10);
+    if (year > 0) plans.push({ id: 'year', rupees: year, days: 365 });
+    if (pass > 0) plans.push({ id: 'pass', rupees: pass, days: passDays });
+    return { enabled: mode !== 'off' && plans.length > 0, mode, plans };
+  }
+
+  /** Marks a Razorpay payment paid (once), adds the Pro days and reports it to Google. */
+  async function grantUpi(row) {
+    const now = Date.now();
+    const upd = await db.query(
+      `UPDATE rzp_payments SET status = 'paid', paid_ms = $1 WHERE id = $2 AND status <> 'paid' RETURNING *`,
+      [now, row.id]
+    );
+    if (!upd.rows.length) return false; // already done
+    const r = upd.rows[0];
+    const u = await db.query('SELECT pro_until FROM users WHERE id = $1', [r.user_id]);
+    const current = Number(u.rows[0]?.pro_until) || 0;
+    const until = Math.max(now, current) + Number(r.days) * 24 * 60 * 60 * 1000;
+    await db.query('UPDATE users SET pro_until = $1 WHERE id = $2', [until, r.user_id]);
+    await db.query(
+      `INSERT INTO purchases (token_hash, user_id, product_id, expiry_ms, offer, created_ms, updated_ms)
+       VALUES ($1, $2, $3, $4, 'upi', $5, $5) ON CONFLICT (token_hash) DO NOTHING`,
+      [sha256('rzp:' + r.id), r.user_id, 'upi_' + r.plan, until, now]
+    );
+    if (r.ext_token && google.configured && google.reportExternalTransaction) {
+      try {
+        await google.reportExternalTransaction({
+          id: r.id.replace(/[^A-Za-z0-9_-]/g, '_'),
+          amountPaise: r.amount_paise,
+          externalTransactionToken: r.ext_token,
+          timeMs: now,
+        });
+        await db.query('UPDATE rzp_payments SET reported = TRUE WHERE id = $1', [r.id]);
+      } catch (e) {
+        console.error('Google external transaction report failed', r.id, e.detail || e.message);
+      }
+    }
+    return true;
+  }
+
+  /** Starts a UPI payment: method "qr" (QR code to scan) or "link" (UPI apps / share with a parent). */
+  app.post(
+    '/pay/upi/start',
+    auth,
+    wrap(async (req, res) => {
+      const settings = await readSettings(db);
+      const info = upiInfo(settings);
+      if (!info.enabled) return res.status(503).json({ error: 'upi_not_enabled' });
+      const plan = info.plans.find((p) => p.id === String(req.body?.plan || ''));
+      if (!plan) return res.status(400).json({ error: 'bad_plan' });
+      const method = req.body?.method === 'link' ? 'link' : 'qr';
+      const extToken = String(req.body?.external_transaction_token || '').slice(0, 500);
+      const amount = plan.rupees * 100;
+      const nowS = Math.floor(Date.now() / 1000);
+      const notes = { user_id: req.user.id, plan: plan.id };
+      const description = plan.id === 'year' ? 'BrainPal Pro · 1 year' : `BrainPal Pro · ${plan.days} days`;
+      let id, url, expiresS;
+      if (method === 'qr') {
+        expiresS = nowS + 15 * 60;
+        const q = await rzp.createQr({ amount, description, closeBy: expiresS, notes });
+        id = q.id;
+        url = q.imageUrl;
+      } else {
+        expiresS = nowS + 24 * 60 * 60;
+        const l = await rzp.createLink({ amount, description, expireBy: expiresS, notes });
+        id = l.id;
+        url = l.shortUrl;
+      }
+      await db.query(
+        `INSERT INTO rzp_payments (id, user_id, plan, kind, amount_paise, days, ext_token, url, created_ms)
+         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)`,
+        [id, req.user.id, plan.id, method, amount, plan.days, extToken, url, Date.now()]
+      );
+      res.json({ ref: id, method, url, rupees: plan.rupees, days: plan.days, expires_ms: expiresS * 1000 });
+    })
+  );
+
+  /** The app asks every few seconds: has this UPI payment come in? */
+  app.get(
+    '/pay/upi/status',
+    auth,
+    wrap(async (req, res) => {
+      const ref = String(req.query.ref || '');
+      const { rows } = await db.query('SELECT * FROM rzp_payments WHERE id = $1 AND user_id = $2', [ref, req.user.id]);
+      if (!rows.length) return res.status(404).json({ error: 'not_found' });
+      let row = rows[0];
+      if (row.status !== 'paid') {
+        let paid = false;
+        try {
+          paid = row.kind === 'qr' ? await rzp.qrPaid(row.id) : await rzp.linkPaid(row.id);
+        } catch (_) {
+          paid = false;
+        }
+        if (paid) await grantUpi(row);
+      }
+      const r2 = await db.query('SELECT status FROM rzp_payments WHERE id = $1', [ref]);
+      const u = await db.query('SELECT pro_until FROM users WHERE id = $1', [req.user.id]);
+      res.json({ paid: r2.rows[0]?.status === 'paid', pro_until: Number(u.rows[0]?.pro_until) || 0 });
+    })
+  );
+
+  /**
+   * Razorpay webhook (Dashboard → Webhooks → URL: <server>/pay/razorpay/webhook,
+   * events qr_code.credited + payment_link.paid, secret = RAZORPAY_WEBHOOK_SECRET).
+   * Makes Pro turn on even if the app was closed during payment.
+   */
+  app.post(
+    '/pay/razorpay/webhook',
+    wrap(async (req, res) => {
+      if (!rzp.verifyWebhook(req.rawBody, req.get('x-razorpay-signature'))) {
+        return res.status(400).json({ error: 'bad_signature' });
+      }
+      const ev = String(req.body?.event || '');
+      const p = req.body?.payload || {};
+      let id = '';
+      if (ev === 'qr_code.credited') id = p.qr_code?.entity?.id || '';
+      if (ev === 'payment_link.paid') id = p.payment_link?.entity?.id || '';
+      if (id) {
+        const { rows } = await db.query('SELECT * FROM rzp_payments WHERE id = $1', [id]);
+        if (rows.length) await grantUpi(rows[0]);
+      }
+      res.json({ ok: true });
+    })
+  );
 
   /** First launch: creates an account for this phone. Returns a secret token (store it!). */
   app.post(
@@ -341,6 +490,31 @@ function createApp(db, options = {}) {
     })
   );
 
+  /**
+   * This user's day-by-day counts kept on the server (from the battle sync), so a
+   * reinstall / new phone gets the full history back after Google sign-in.
+   * Per day and app the highest count of any of the user's phones is used.
+   */
+  app.get(
+    '/stats/my_history',
+    auth,
+    wrap(async (req, res) => {
+      const { rows } = await db.query(
+        `SELECT stats_date, app_package, MAX(reel_count) AS reels, MAX(view_duration_ms) AS ms
+         FROM daily_splits WHERE user_id = $1 GROUP BY stats_date, app_package ORDER BY stats_date`,
+        [req.user.id]
+      );
+      const days = new Map();
+      for (const r of rows) {
+        const d = days.get(r.stats_date) || { date: r.stats_date, apps: {}, seconds: 0 };
+        d.apps[r.app_package] = Number(r.reels) || 0;
+        d.seconds += Math.round((Number(r.ms) || 0) / 1000);
+        days.set(r.stats_date, d);
+      }
+      res.json({ days: [...days.values()].slice(-400) });
+    })
+  );
+
   /** Deletes the account and all its data from the server. */
   app.post(
     '/account/delete',
@@ -364,9 +538,28 @@ function createApp(db, options = {}) {
     auth,
     wrap(async (req, res) => {
       const data = req.body?.data;
-      if (data == null || typeof data !== 'object') return res.status(400).json({ error: 'invalid_backup' });
-      const json = JSON.stringify(data);
-      if (json.length > 400 * 1024) return res.status(413).json({ error: 'backup_too_large' });
+      if (data == null || typeof data !== 'object' || Array.isArray(data)) return res.status(400).json({ error: 'invalid_backup' });
+      // Merge with the backup already on the server, so a phone that has less (e.g. just
+      // reinstalled, not restored yet) can never wipe saved history:
+      // keys missing now are kept, counts keep the bigger number, session logs the longer one.
+      const old = await db.query('SELECT backup_json FROM users WHERE id = $1', [req.user.id]);
+      let merged = data;
+      try {
+        const prev = old.rows[0]?.backup_json ? JSON.parse(old.rows[0].backup_json) : null;
+        if (prev && typeof prev === 'object') {
+          merged = { ...prev, ...data };
+          const countKey = /^(reels_daily_|reels_app_|reels_hour_|reels_seconds_|best_streak)/;
+          for (const [k, v] of Object.entries(prev)) {
+            if (!(k in data)) continue;
+            if (countKey.test(k) && typeof v === 'number' && typeof data[k] === 'number') merged[k] = Math.max(v, data[k]);
+            if (k.startsWith('sessions_') && typeof v === 'string' && typeof data[k] === 'string' && v.length > data[k].length) merged[k] = v;
+          }
+        }
+      } catch (_) {
+        merged = data;
+      }
+      const json = JSON.stringify(merged);
+      if (json.length > 2.5 * 1024 * 1024) return res.status(413).json({ error: 'backup_too_large' });
       const now = Date.now();
       await db.query('UPDATE users SET backup_json = $1, backup_ms = $2 WHERE id = $3', [json, now, req.user.id]);
       res.json({ ok: true, backup_ms: now });
@@ -598,8 +791,10 @@ function createApp(db, options = {}) {
              (user_id, stats_date, android_device_id, app_package, display_name, reel_count, view_duration_ms, updated_ms)
            VALUES ($1, $2, $3, $4, $5, $6, $7, $8)
            ON CONFLICT (user_id, stats_date, android_device_id, app_package)
-           DO UPDATE SET display_name = EXCLUDED.display_name, reel_count = EXCLUDED.reel_count,
-                         view_duration_ms = EXCLUDED.view_duration_ms, updated_ms = EXCLUDED.updated_ms`,
+           DO UPDATE SET display_name = EXCLUDED.display_name,
+                         reel_count = GREATEST(daily_splits.reel_count, EXCLUDED.reel_count),
+                         view_duration_ms = GREATEST(daily_splits.view_duration_ms, EXCLUDED.view_duration_ms),
+                         updated_ms = EXCLUDED.updated_ms`,
           [req.user.id, statsDate, deviceId, pkg, cleanName(s.display_name), count, dur, now]
         );
       }

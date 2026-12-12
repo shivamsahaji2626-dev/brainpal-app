@@ -551,3 +551,140 @@ test('you vs everyone: percent of people who scrolled more', async () => {
     server.close();
   }
 });
+
+test('razorpay upi: plans in config, qr + link, status poll, webhook, google report', async () => {
+  const crypto = require('crypto');
+  const paidIds = new Set();
+  const reported = [];
+  let n = 0;
+  const razorpay = {
+    configured: true,
+    keyId: 'rzp_test_x',
+    createQr: async ({ amount }) => ({ id: 'qr_' + ++n, imageUrl: 'https://rzp.io/qr/' + amount }),
+    qrPaid: async (id) => paidIds.has(id),
+    createLink: async () => ({ id: 'plink_' + ++n, shortUrl: 'https://rzp.io/l/abc' }),
+    linkPaid: async (id) => paidIds.has(id),
+    verifyWebhook: (raw, sig) => sig === crypto.createHmac('sha256', 'whsec').update(raw).digest('hex'),
+  };
+  const google = {
+    configured: true,
+    reportExternalTransaction: async (t) => { reported.push(t); return true; },
+  };
+  const { server, call } = await setup({ razorpay, google, adminPassword: 'pw' });
+  try {
+    const admin = { authorization: 'Basic ' + Buffer.from('admin:pw').toString('base64') };
+    const u = (await call('POST', '/auth/register', { body: { display_name: 'Pay', android_device_id: 'devP' } })).body;
+    // off by default
+    let cfg = (await call('GET', '/app/config')).body;
+    assert.equal(cfg.upi.enabled, false);
+    assert.equal((await call('POST', '/pay/upi/start', { token: u.token, body: { plan: 'year' } })).status, 503);
+    // admin turns it on with prices
+    const base = `http://127.0.0.1:${server.address().port}`;
+    const bad = await fetch(base + '/admin/api/settings', { method: 'POST', headers: { ...admin, 'content-type': 'application/json' }, body: JSON.stringify({ rzp_price_year: 'abc' }) });
+    assert.equal(bad.status, 400);
+    const ok = await fetch(base + '/admin/api/settings', { method: 'POST', headers: { ...admin, 'content-type': 'application/json' },
+      body: JSON.stringify({ upi_payments: 'choice', rzp_price_year: '999', rzp_price_pass: '149' }) });
+    assert.equal(ok.status, 200);
+    cfg = (await call('GET', '/app/config')).body;
+    assert.equal(cfg.upi.enabled, true);
+    assert.deepEqual(cfg.upi.plans.map((p) => p.id), ['year', 'pass']);
+
+    // QR for 1 year, paid -> status poll gives Pro for 365 days + Google report
+    const qr = (await call('POST', '/pay/upi/start', { token: u.token, body: { plan: 'year', method: 'qr', external_transaction_token: 'ext123' } })).body;
+    assert.equal(qr.method, 'qr');
+    assert.equal(qr.url, 'https://rzp.io/qr/99900');
+    let st = (await call('GET', `/pay/upi/status?ref=${qr.ref}`, { token: u.token })).body;
+    assert.equal(st.paid, false);
+    paidIds.add(qr.ref);
+    st = (await call('GET', `/pay/upi/status?ref=${qr.ref}`, { token: u.token })).body;
+    assert.equal(st.paid, true);
+    const days = (st.pro_until - Date.now()) / 86400000;
+    assert.ok(days > 364 && days < 366);
+    assert.equal(reported.length, 1);
+    assert.equal(reported[0].externalTransactionToken, 'ext123');
+    assert.equal(reported[0].amountPaise, 99900);
+    // polling again does not add days twice
+    const st2 = (await call('GET', `/pay/upi/status?ref=${qr.ref}`, { token: u.token })).body;
+    assert.equal(st2.pro_until, st.pro_until);
+
+    // payment link (pass) paid through the webhook
+    const link = (await call('POST', '/pay/upi/start', { token: u.token, body: { plan: 'pass', method: 'link' } })).body;
+    assert.equal(link.url, 'https://rzp.io/l/abc');
+    const payload = JSON.stringify({ event: 'payment_link.paid', payload: { payment_link: { entity: { id: link.ref } } } });
+    const badHook = await fetch(base + '/pay/razorpay/webhook', { method: 'POST', headers: { 'content-type': 'application/json', 'x-razorpay-signature': 'nope' }, body: payload });
+    assert.equal(badHook.status, 400);
+    const sig = crypto.createHmac('sha256', 'whsec').update(payload).digest('hex');
+    const hook = await fetch(base + '/pay/razorpay/webhook', { method: 'POST', headers: { 'content-type': 'application/json', 'x-razorpay-signature': sig }, body: payload });
+    assert.equal(hook.status, 200);
+    const st3 = (await call('GET', `/pay/upi/status?ref=${link.ref}`, { token: u.token })).body;
+    assert.equal(st3.paid, true);
+    const added = (st3.pro_until - st.pro_until) / 86400000;
+    assert.ok(added > 29.9 && added < 30.1);
+    assert.equal(reported.length, 1); // no token -> not reported
+    // someone else's ref
+    const other = (await call('POST', '/auth/register', { body: { display_name: 'X', android_device_id: 'devX' } })).body;
+    assert.equal((await call('GET', `/pay/upi/status?ref=${qr.ref}`, { token: other.token })).status, 404);
+  } finally {
+    server.close();
+  }
+});
+
+test('my history: day-by-day counts come back after reinstall, sync never lowers a count', async () => {
+  const { server, call } = await setup();
+  try {
+    const u = (await call('POST', '/auth/register', { body: { display_name: 'H', android_device_id: 'devH' } })).body;
+    const up = (date, count, app = 'com.instagram.android') =>
+      call('POST', '/stats/api/v1/user/scroll/update', {
+        token: u.token,
+        body: { android_device_id: 'devH', stats_date: date, splits: [{ app_package: app, reel_count: count, view_duration_ms: count * 20000 }] },
+      });
+    await up('2026-12-10', 80);
+    await up('2026-12-11', 120);
+    await up('2026-12-11', 30, 'com.google.android.youtube');
+    // reinstall: the new app starts at 5 today -> server keeps 120
+    await up('2026-12-11', 5);
+    const h = (await call('GET', '/stats/my_history', { token: u.token })).body;
+    assert.equal(h.days.length, 2);
+    assert.equal(h.days[0].date, '2026-12-10');
+    assert.equal(h.days[1].apps['com.instagram.android'], 120);
+    assert.equal(h.days[1].apps['com.google.android.youtube'], 30);
+    assert.equal(h.days[1].seconds, 3000);
+    assert.equal((await call('GET', '/stats/my_history')).status, 401);
+  } finally {
+    server.close();
+  }
+});
+
+test('full backup: big backups fit, uploads merge so a fresh phone never wipes saved data', async () => {
+  const { server, call } = await setup();
+  try {
+    const u = (await call('POST', '/auth/register', { body: { display_name: 'B', android_device_id: 'devB2' } })).body;
+    // old phone: lots of history (well over the old 64 KB limit)
+    const big = {};
+    for (let d = 1; d <= 28; d++) {
+      const day = `2026-11-${String(d).padStart(2, '0')}`;
+      big[`reels_daily_${day}`] = 100 + d;
+      for (let h = 0; h < 24; h++) big[`reels_hour_${day}_${h}`] = h;
+      big[`sessions_${day}`] = JSON.stringify(Array.from({ length: 40 }, (_, i) => ({ s: i, e: i + 1, r: 3, a: 'instagram' })));
+    }
+    big.lock_schedules = '[{"id":"a"}]';
+    big.best_streak = 9;
+    let r = await call('POST', '/backup/upload', { token: u.token, body: { data: big } });
+    assert.equal(r.status, 200);
+    // reinstalled phone uploads almost nothing, with smaller counts
+    r = await call('POST', '/backup/upload', {
+      token: u.token,
+      body: { data: { 'reels_daily_2026-11-05': 2, best_streak: 1, 'sessions_2026-11-05': '[]', app_language: 'hi' } },
+    });
+    assert.equal(r.status, 200);
+    const back = (await call('GET', '/backup/download', { token: u.token })).body.data;
+    assert.equal(back['reels_daily_2026-11-05'], 105);
+    assert.equal(back.best_streak, 9);
+    assert.equal(back['reels_hour_2026-11-28_23'], 23);
+    assert.ok(back['sessions_2026-11-05'].length > 100);
+    assert.equal(back.lock_schedules, '[{"id":"a"}]');
+    assert.equal(back.app_language, 'hi');
+  } finally {
+    server.close();
+  }
+});

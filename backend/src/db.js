@@ -97,6 +97,21 @@ CREATE TABLE IF NOT EXISTS integrity_checks (
   checked_ms   BIGINT NOT NULL
 );
 
+CREATE TABLE IF NOT EXISTS rzp_payments (
+  id            TEXT PRIMARY KEY,
+  user_id       TEXT NOT NULL,
+  plan          TEXT NOT NULL,
+  kind          TEXT NOT NULL,
+  amount_paise  INTEGER NOT NULL,
+  days          INTEGER NOT NULL,
+  ext_token     TEXT NOT NULL DEFAULT '',
+  url           TEXT NOT NULL DEFAULT '',
+  status        TEXT NOT NULL DEFAULT 'created',
+  reported      BOOLEAN NOT NULL DEFAULT FALSE,
+  created_ms    BIGINT NOT NULL,
+  paid_ms       BIGINT NOT NULL DEFAULT 0
+);
+
 CREATE TABLE IF NOT EXISTS app_settings (
   key          TEXT PRIMARY KEY,
   value        TEXT NOT NULL,

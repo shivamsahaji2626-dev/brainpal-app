@@ -953,16 +953,30 @@ class StorageService {
   }
 
   // ── Backup / restore (cloud backup through the battle server) ───────────
-  static final RegExp _backupKey = RegExp(
-      r'^(reels_daily_|reels_hour_|reels_app_|reels_seconds_\d|sessions_|daily_reels_limit|daily_limit|blocker_active|'
-      r'overlay_enabled|cooldown_|reels_per_unlock|night_|strict_mode|lock_schedules|track_app_|first_use_date|'
-      r'best_streak|repaired_dates|streak_repairs_|pill_size|nudges_enabled|roasts_enabled|event_notifications|'
-      r'limit_notifications|app_language|challenge_unlock_reels|selected_|user_name|onboarding_completed|day_start_hour)');
+  // EVERYTHING is backed up (counts, hour-by-hour, sessions, apps, streak, repairs, locks,
+  // settings, onboarding answers, nudges ...) except the few keys below that belong to this
+  // install only (login token, live lock timers, Pro state that the server/Play decide).
+  static final RegExp _noBackupKey = RegExp(
+      r'^(backend_|last_cloud_backup_ms|native_backup_ms|history_merged_v1|synced_final_date|native_|'
+      r'has_pro_subscription|pro_until|reels_count_today|today_reels|last_reel_date|reels_seconds_today|'
+      r'autostart_granted|fallback_active|upi_config_v1|locks_need_pro|counting_stopped_notified_ms|'
+      r'battle_board_|cooldown_until|manual_lock_until|blocking_paused_until|pill_hidden_until|bonus_|'
+      r'last_app_open_ms|found_via_sent|once_|checkout_remind_at_ms)');
+
+  /// Count-like keys: on restore keep the BIGGER number (phone vs backup).
+  static final RegExp _maxKey = RegExp(r'^(reels_daily_|reels_app_|reels_hour_|reels_seconds_|best_streak)');
+
+  static bool _isBackupKey(String k) => !_noBackupKey.hasMatch(k);
+
+  // How shared_preferences (Android) stores lists and doubles inside a string; the
+  // native counting service uploads them like that.
+  static const _listPrefix = 'VGhpcyBpcyB0aGUgcHJlZml4IGZvciBhIGxpc3Qu!';
+  static const _doublePrefix = 'VGhpcyBpcyB0aGUgcHJlZml4IGZvciBEb3VibGUu';
 
   Map<String, dynamic> exportBackup() {
     final out = <String, dynamic>{};
     for (final k in _prefs?.getKeys() ?? <String>{}) {
-      if (!_backupKey.hasMatch(k)) continue;
+      if (!_isBackupKey(k)) continue;
       final v = _prefs?.get(k);
       if (v is int || v is bool || v is String || v is double) out[k] = v;
       if (v is List) out[k] = {'_list': v.map((e) => '$e').toList()};
@@ -973,27 +987,116 @@ class StorageService {
   Future<int> importBackup(Map<String, dynamic> data) async {
     var n = 0;
     for (final e in data.entries) {
-      if (!_backupKey.hasMatch(e.key)) continue;
-      final v = e.value;
+      final k = e.key;
+      if (!_isBackupKey(k)) continue;
+      var v = e.value;
+      // Values uploaded by the native service in shared_preferences' own format
+      if (v is String && v.startsWith(_listPrefix)) {
+        try {
+          v = {'_list': (jsonDecode(v.substring(_listPrefix.length)) as List).map((x) => '$x').toList()};
+        } catch (_) {
+          continue;
+        }
+      } else if (v is String && v.startsWith(_doublePrefix)) {
+        v = double.tryParse(v.substring(_doublePrefix.length));
+        if (v == null) continue;
+      } else if (v is String && v.startsWith('VGhpcyBpcyB0aGUgcHJlZml4')) {
+        continue; // older list format we can't read
+      }
       if (v is int) {
-        await _prefs?.setInt(e.key, v);
+        final cur = _prefs?.get(k);
+        if (_maxKey.hasMatch(k) && cur is int && cur >= v) continue;
+        await _prefs?.setInt(k, v);
       } else if (v is bool) {
-        await _prefs?.setBool(e.key, v);
+        await _prefs?.setBool(k, v);
       } else if (v is String) {
-        await _prefs?.setString(e.key, v);
+        // sessions: keep the longer log (more sessions)
+        final cur = _prefs?.get(k);
+        if (k.startsWith('sessions_') && cur is String && cur.length >= v.length) continue;
+        await _prefs?.setString(k, v);
       } else if (v is double) {
-        await _prefs?.setDouble(e.key, v);
+        await _prefs?.setDouble(k, v);
       } else if (v is Map && v['_list'] is List) {
-        await _prefs?.setStringList(e.key, (v['_list'] as List).map((x) => '$x').toList());
+        await _prefs?.setStringList(k, (v['_list'] as List).map((x) => '$x').toList());
       } else {
         continue;
       }
       n++;
     }
+    // Today's live counter is not in the backup: take today's restored count if bigger,
+    // and make the counting service (native) use it too.
+    final todayStr = formatDate(dayNow());
+    final restoredToday = _prefs?.getInt('reels_daily_$todayStr') ?? 0;
+    final nowToday = math.max(_prefs?.getInt('reels_count_today') ?? 0, _prefs?.getInt('today_reels') ?? 0);
+    if (restoredToday > nowToday) {
+      await _prefs?.setInt('reels_count_today', restoredToday);
+      await _prefs?.setInt('today_reels', restoredToday);
+      await _prefs?.setString('last_reel_date', todayStr);
+    }
+    await NativeBridgeService.instance.reloadCount();
     await init();
     await _settingsChanged();
     historyVersion.value++;
     return n;
+  }
+
+  static const Map<String, String> _pkgToApp = {
+    'com.instagram.android': 'instagram',
+    'com.google.android.youtube': 'youtube',
+    'com.facebook.katana': 'facebook',
+    'com.facebook.lite': 'facebook',
+    'com.snapchat.android': 'snapchat',
+    'com.zhiliaoapp.musically': 'tiktok',
+    'com.ss.android.ugc.trill': 'tiktok',
+  };
+
+  /// Merges the server's day-by-day counts into this phone (keeps the bigger number),
+  /// e.g. after a reinstall. Today's live counter and the counting service follow.
+  Future<int> mergeServerHistory(List<Map> days) async {
+    var merged = 0;
+    String? firstDate;
+    for (final d in days) {
+      final date = d['date']?.toString() ?? '';
+      if (!RegExp(r'^\d{4}-\d{2}-\d{2}$').hasMatch(date)) continue;
+      firstDate ??= date;
+      final apps = d['apps'] is Map ? (d['apps'] as Map) : const {};
+      var total = 0;
+      final perApp = <String, int>{};
+      apps.forEach((pkg, v) {
+        final c = (v as num?)?.toInt() ?? 0;
+        total += c;
+        final key = _pkgToApp[pkg.toString()];
+        if (key != null) perApp[key] = (perApp[key] ?? 0) + c;
+      });
+      if ((_prefs?.getInt('reels_daily_$date') ?? 0) < total) {
+        await _prefs?.setInt('reels_daily_$date', total);
+        merged++;
+      }
+      for (final e in perApp.entries) {
+        final k = 'reels_app_${date}_${e.key}';
+        if ((_prefs?.getInt(k) ?? 0) < e.value) await _prefs?.setInt(k, e.value);
+      }
+      final secs = (d['seconds'] as num?)?.toInt() ?? 0;
+      if ((_prefs?.getInt('reels_seconds_$date') ?? 0) < secs) await _prefs?.setInt('reels_seconds_$date', secs);
+    }
+    // History starts at the oldest day the server knows (streak + "Day 1" use this)
+    final first = _prefs?.getString('first_use_date') ?? '';
+    if (firstDate != null && (first.isEmpty || firstDate.compareTo(first) < 0)) {
+      await _prefs?.setString('first_use_date', firstDate);
+    }
+    final todayStr = formatDate(dayNow());
+    final restoredToday = _prefs?.getInt('reels_daily_$todayStr') ?? 0;
+    final nowToday = math.max(_prefs?.getInt('reels_count_today') ?? 0, _prefs?.getInt('today_reels') ?? 0);
+    if (restoredToday > nowToday) {
+      await _prefs?.setInt('reels_count_today', restoredToday);
+      await _prefs?.setInt('today_reels', restoredToday);
+      await _prefs?.setString('last_reel_date', todayStr);
+    }
+    await NativeBridgeService.instance.reloadCount();
+    await init();
+    _computeStreak();
+    historyVersion.value++;
+    return merged;
   }
 
   /// Wipes everything on this phone (used by "Delete my data").

@@ -26,7 +26,14 @@ const SETTING_KEYS = {
   paywall_reviews: null,
   // Past days / weeks hour-by-hour chart only for Pro (like the real app). Turn on when Pro is live.
   past_stats_need_pro: ['off', 'on'],
+  // Razorpay UPI: off | choice (Google choice screen, after Google approves) | test (testing only)
+  upi_payments: ['off', 'choice', 'test'],
+  rzp_price_year: null, // rupees, e.g. 999 ("Pay once for 1 year")
+  rzp_price_pass: null, // rupees, e.g. 149 (30 days)
 };
+
+/** Settings that must be a whole number (or empty). */
+const NUMERIC = new Set(['rzp_price_year', 'rzp_price_pass']);
 
 /** Longer limit for multi-line settings. */
 const MAX_LEN = { paywall_reviews: 3000 };
@@ -41,6 +48,9 @@ const DEFAULTS = {
   integrity_mode: 'log',
   paywall_reviews: '',
   past_stats_need_pro: 'off',
+  upi_payments: 'off',
+  rzp_price_year: '',
+  rzp_price_pass: '',
 };
 
 async function readSettings(db) {
@@ -318,6 +328,7 @@ function mountAdmin(app, db, { google, proProducts, password, wrap }) {
         if (!(key in body)) continue;
         const value = String(body[key] ?? '').trim().slice(0, MAX_LEN[key] || 300);
         if (allowed && !allowed.includes(value)) return res.status(400).json({ error: `bad_${key}` });
+        if (NUMERIC.has(key) && value !== '' && !/^\d{1,6}$/.test(value)) return res.status(400).json({ error: `bad_${key}` });
         await db.query(
           `INSERT INTO app_settings (key, value, updated_ms) VALUES ($1, $2, $3)
            ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value, updated_ms = EXCLUDED.updated_ms`,
@@ -536,11 +547,16 @@ const VIEWS = {
       '<label class="f">Play Integrity (anti-piracy)</label><select id="s_int">' + opt('off', s.integrity_mode, 'Off') + opt('log', s.integrity_mode, 'Only count (show in Overview)') + opt('block', s.integrity_mode, 'Block copies not from Play Store') + '</select>' +
       '<label class="f">Notice on Today screen <span class="muted">(empty = none, e.g. "Diwali offer: 50% off Pro!")</span></label><input id="s_notice" style="width:100%" maxlength="140" value="' + esc(s.home_notice) + '">' +
       '<label class="f">Past days hour-by-hour chart</label><select id="s_past">' + opt('off', s.past_stats_need_pro, 'Free for everyone') + opt('on', s.past_stats_need_pro, 'Pro only (today stays free)') + '</select>' +
+      '<h3 style="margin-top:22px">UPI payments (Razorpay)</h3>' +
+      '<label class="f">UPI payments <span class="muted">(needs RAZORPAY_KEY_ID / RAZORPAY_KEY_SECRET on the server)</span></label><select id="s_upi">' + opt('off', s.upi_payments, 'Off') + opt('choice', s.upi_payments, 'On – Google choice screen (after Google approves User Choice Billing)') + opt('test', s.upi_payments, 'TEST only – UPI button on Pro screen (do not use in public release)') + '</select>' +
+      '<label class="f">UPI price: 1 year, pay once (₹) <span class="muted">(empty = not offered)</span></label><input id="s_rzy" inputmode="numeric" maxlength="6" value="' + esc(s.rzp_price_year) + '">' +
+      '<label class="f">UPI price: 30-day pass (₹) <span class="muted">(empty = not offered)</span></label><input id="s_rzp" inputmode="numeric" maxlength="6" value="' + esc(s.rzp_price_pass) + '">' +
       '<label class="f">Reviews on the Pro screen <span class="muted">(real reviews only, e.g. from Play Store. One per line: Name | 5 | review text. Empty = hidden)</span></label><textarea id="s_reviews" rows="6" style="width:100%" maxlength="3000">' + esc(s.paywall_reviews) + '</textarea>' +
       '<div style="margin-top:18px"><button class="btn" id="save">Save settings</button></div></div>';
     $('#save').onclick = async () => {
       try { await api('settings', {require_pro_for_locks: $('#s_req').value, best_plan: $('#s_best').value, show_monthly: $('#s_month').value,
-        paywall_title: $('#s_title').value, paywall_subtitle: $('#s_sub').value, home_notice: $('#s_notice').value, integrity_mode: $('#s_int').value, paywall_reviews: $('#s_reviews').value, past_stats_need_pro: $('#s_past').value}); toast('Saved. Users get it next time they open the app.'); }
+        paywall_title: $('#s_title').value, paywall_subtitle: $('#s_sub').value, home_notice: $('#s_notice').value, integrity_mode: $('#s_int').value, paywall_reviews: $('#s_reviews').value, past_stats_need_pro: $('#s_past').value,
+        upi_payments: $('#s_upi').value, rzp_price_year: $('#s_rzy').value, rzp_price_pass: $('#s_rzp').value}); toast('Saved. Users get it next time they open the app.'); }
       catch(e){ toast('Error: ' + e.message); }
     };
   },
