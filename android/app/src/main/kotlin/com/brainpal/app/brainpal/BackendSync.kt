@@ -194,19 +194,19 @@ object BackendSync {
                 val r = list.getJSONObject(i)
                 newest = maxOf(newest, r.optLong("created_ms"))
                 if (since == 0L) continue // first run: don't flood old reactions
-                val name = r.optString("from_display_name", "Your friend")
+                val name = r.optString("from_display_name", NativeTr.s(context, "Your friend"))
                 val (title, text) = when (r.optString("kind")) {
                     "high_five" -> Pair(
-                        if (hi) "$name ने आपको हाई-फ़ाइव भेजा 👏" else "$name sent you a high-five 👏",
-                        if (hi) "आप अपनी लिमिट में रहे।" else "You stayed under your limit."
+                        NativeTr.s(context, "{0} sent you a high-five 👏", name),
+                        NativeTr.s(context, "You stayed under your limit.")
                     )
                     "tomato" -> Pair(
-                        if (hi) "$name ने आप पर सड़ा टमाटर फेंका 🍅" else "$name threw a rotten tomato at you 🍅",
-                        if (hi) "आज आप लिमिट से ऊपर गए।" else "You went over your limit today."
+                        NativeTr.s(context, "{0} threw a rotten tomato at you 🍅", name),
+                        NativeTr.s(context, "You went over your limit today.")
                     )
                     else -> Pair(
-                        if (hi) "$name ने आप पर सड़ा अंडा फेंका 🥚" else "$name threw a rotten egg at you 🥚",
-                        if (hi) "बस करो अब!" else "Time to put the phone down!"
+                        NativeTr.s(context, "{0} threw a rotten egg at you 🥚", name),
+                        NativeTr.s(context, "Time to put the phone down!")
                     )
                 }
                 Notifier.show(context, Notifier.ID_REACTION + i, Notifier.CH_BATTLE, title, text, route = "battle")
@@ -229,8 +229,8 @@ object BackendSync {
                 if (proUntil > oldPro && proUntil > System.currentTimeMillis() && oldPro < System.currentTimeMillis()) {
                     Notifier.show(
                         context, Notifier.ID_GIVE_GET, Notifier.CH_BATTLE,
-                        "Your friend stayed. 7 days Pro is yours 🎁",
-                        "Open BrainPal to see it.", route = "home"
+                        NativeTr.s(context, "Your friend stayed. 7 days Pro is yours 🎁"),
+                        NativeTr.s(context, "Open ReelBreak to see it."), route = "home"
                     )
                 }
             }

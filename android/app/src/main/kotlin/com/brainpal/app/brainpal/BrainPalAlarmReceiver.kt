@@ -74,7 +74,7 @@ class BrainPalAlarmReceiver : BroadcastReceiver() {
         val hour = now.get(Calendar.HOUR_OF_DAY)
         val today = BrainPalStore.today()
         val hi = BrainPalStore.language(context) == "hi"
-        fun t(en: String, h: String) = if (hi) h else en
+        fun t(en: String, vararg a: Any?) = NativeTr.s(context, en, *a)
 
         // 1. Accessibility turned off -> alert + backup counter
         if (!BrainPalAccessibilityService.isAccessibilityEnabled(context)) {
@@ -85,9 +85,8 @@ class BrainPalAlarmReceiver : BroadcastReceiver() {
                 p.edit().putLong("flutter.counting_stopped_notified_ms", System.currentTimeMillis()).apply()
                 Notifier.show(
                     context, Notifier.ID_COUNTING_STOPPED, Notifier.CH_SETUP,
-                    t("Your reel count is paused", "आपकी रील गिनती रुक गई है"),
-                    t("Reels you watch now are not counted. Tap to turn counting back on.",
-                        "अभी देखी गई रील्स गिनी नहीं जा रहीं। फिर से चालू करने के लिए टैप करें।"),
+                    t("Your reel count is paused"),
+                    t("Reels you watch now are not counted. Tap to turn counting back on."),
                     contentIntent = Notifier.openAccessibilityIntent(context, Notifier.ID_COUNTING_STOPPED)
                 )
             }
@@ -109,9 +108,8 @@ class BrainPalAlarmReceiver : BroadcastReceiver() {
                 p.edit().putBoolean("flutter.trial_reminded", true).apply()
                 Notifier.show(
                     context, Notifier.ID_TRIAL_ENDING, Notifier.CH_REMINDERS,
-                    t("Your free trial ends tomorrow", "आपका फ्री ट्रायल कल खत्म होगा"),
-                    t("After that, Pro renews on Google Play. Want to keep it? Do nothing. Tap to manage or cancel.",
-                        "उसके बाद Pro, Google Play पर रिन्यू होगा। रखना है तो कुछ न करें। बदलने या रद्द करने के लिए टैप करें।"),
+                    t("Your free trial ends tomorrow"),
+                    t("After that, Pro renews on Google Play. Want to keep it? Do nothing. Tap to manage or cancel."),
                     route = "manage_subscription"
                 )
             }
@@ -126,8 +124,8 @@ class BrainPalAlarmReceiver : BroadcastReceiver() {
                 if (!isPro(context)) {
                     Notifier.show(
                         context, Notifier.ID_TRIAL_ENDING + 1, Notifier.CH_REMINDERS,
-                        t("Your BrainPal Pro is one tap away", "आपका BrainPal Pro बस एक टैप दूर है"),
-                        t("Payment didn't finish? Pick up where you left off.", "पेमेंट पूरा नहीं हुआ? जहाँ छोड़ा था, वहीं से शुरू करें।"),
+                        t("Your ReelBreak Pro is one tap away"),
+                        t("Payment didn't finish? Pick up where you left off."),
                         route = "paywall"
                     )
                 }
@@ -150,16 +148,16 @@ class BrainPalAlarmReceiver : BroadcastReceiver() {
                     val price = BrainPalStore.getString(p, "flutter.pro_price", "")
                     Notifier.show(
                         context, Notifier.ID_TRIAL_ENDING + 2, Notifier.CH_REMINDERS,
-                        t("BrainPal Pro payment soon", "BrainPal Pro का पेमेंट जल्द"),
-                        if (price.isNotBlank()) t("$price on $date. Cancel anytime in Google Play.", "$date को $price। Google Play में कभी भी कैंसल करें।")
-                        else t("Pro renews on $date. Cancel anytime in Google Play.", "Pro $date को रिन्यू होगा। Google Play में कभी भी कैंसल करें।"),
+                        t("ReelBreak Pro payment soon"),
+                        if (price.isNotBlank()) t("{0} on {1}. Cancel anytime in Google Play.", price, date)
+                        else t("Pro renews on {0}. Cancel anytime in Google Play.", date),
                         route = "manage_subscription"
                     )
                 } else {
                     Notifier.show(
                         context, Notifier.ID_TRIAL_ENDING + 2, Notifier.CH_REMINDERS,
-                        t("Your Pro pass ends tomorrow", "आपका Pro पास कल खत्म होगा"),
-                        t("Buy it again to keep your locks and battles.", "लॉक और बैटल चालू रखने के लिए फिर से लें।"),
+                        t("Your Pro pass ends tomorrow"),
+                        t("Buy it again to keep your locks and battles."),
                         route = "paywall"
                     )
                 }
@@ -176,13 +174,13 @@ class BrainPalAlarmReceiver : BroadcastReceiver() {
         if (hour in 7..10 && BrainPalStore.firstTimeToday(context, "morning")) {
             val (title, body) = when {
                 yCount == 0 -> Pair(
-                    t("Zero reels yesterday 🎉", "कल ज़ीरो रील्स 🎉"),
-                    t("Your brain thanks you.", "आपका दिमाग़ शुक्रिया कह रहा है।")
+                    t("Zero reels yesterday 🎉"),
+                    t("Your brain thanks you.")
                 )
                 else -> {
                     val state = brainState(yCount)
                     Pair(
-                        t("You scrolled $yCount reels yesterday", "कल आपने $yCount रील्स देखीं"),
+                        t("You scrolled {0} reels yesterday", yCount),
                         state
                     )
                 }
@@ -201,12 +199,13 @@ class BrainPalAlarmReceiver : BroadcastReceiver() {
             val night = hour >= 21
             Notifier.show(
                 context, Notifier.ID_PEAK, Notifier.CH_REMINDERS,
-                t("Your reels hour starts now", "आपका रील्स वाला समय शुरू हो गया"),
-                if (night) t("Lock reels for tonight?", "आज रात के लिए रील्स लॉक करें?")
-                else t("Lock reels for 1 hour?", "1 घंटे के लिए रील्स लॉक करें?"),
+                t("Your reels hour starts now"),
+                if (night) t("Lock reels for tonight?")
+                else t("Lock reels for 1 hour?"),
                 actions = listOf(
-                    if (night) Notifier.Action(t("Lock till 7 am", "सुबह 7 तक लॉक"), ACTION_LOCK_TONIGHT)
-                    else Notifier.Action(t("Lock 1 hour", "1 घंटा लॉक"), ACTION_LOCK_1H)
+                    if (!isPro(context)) proLockAction(context, t("Lock reels · Pro"), 71)
+                    else if (night) Notifier.Action(t("Lock till 7 am"), ACTION_LOCK_TONIGHT)
+                    else Notifier.Action(t("Lock 1 hour"), ACTION_LOCK_1H)
                 )
             )
         }
@@ -218,16 +217,15 @@ class BrainPalAlarmReceiver : BroadcastReceiver() {
                 if (streak > 0) {
                     Notifier.show(
                         context, Notifier.ID_STREAK, Notifier.CH_REMINDERS,
-                        t("🔥 $streak days under $limit", "🔥 $streak दिन $limit से कम"),
-                        t("You're at $todayCount. Stay under $limit tonight to keep it.",
-                            "आप $todayCount पे हैं। स्ट्रीक बचाने के लिए आज $limit से कम रहें।"),
+                        t("🔥 {0} days under {1}", streak, limit),
+                        t("You're at {0}. Stay under {1} tonight to keep it.", todayCount, limit),
                         route = "home"
                     )
                 } else {
                     Notifier.show(
                         context, Notifier.ID_STREAK, Notifier.CH_REMINDERS,
-                        t("New streak starts today", "नई स्ट्रीक आज से शुरू"),
-                        t("Stay under $limit.", "$limit से कम रहें।"), route = "home"
+                        t("New streak starts today"),
+                        t("Stay under {0}.", limit), route = "home"
                     )
                 }
             }
@@ -240,16 +238,18 @@ class BrainPalAlarmReceiver : BroadcastReceiver() {
             BrainPalStore.firstTimeToday(context, "win_nudge")) {
             val p = BrainPalStore.prefs(context)
             val canRate = !BrainPalStore.getBool(p, "flutter.rating_prompt_shown", false)
-            val actions = mutableListOf(Notifier.Action(t("Lock reels till morning", "सुबह तक लॉक"), ACTION_LOCK_TONIGHT))
+            val actions = mutableListOf(
+                if (isPro(context)) Notifier.Action(t("Lock reels till morning"), ACTION_LOCK_TONIGHT)
+                else proLockAction(context, t("Lock till morning · Pro"), 72)
+            )
             if (canRate) {
-                actions.add(Notifier.Action(t("Rate BrainPal", "BrainPal को रेट करें"), "", Notifier.playStoreIntent(context, Notifier.ID_WIN * 10 + 5)))
+                actions.add(Notifier.Action(t("Rate ReelBreak"), "", Notifier.playStoreIntent(context, Notifier.ID_WIN * 10 + 5)))
                 p.edit().putBoolean("flutter.rating_prompt_shown", true).apply()
             }
             Notifier.show(
                 context, Notifier.ID_WIN, Notifier.CH_REMINDERS,
-                t("You stayed under $limit today 🎉", "आज आप $limit से कम रहे 🎉"),
-                t("$todayCount reels. Lock reels till morning so it stays that way?",
-                    "$todayCount रील्स। सुबह तक लॉक करें ताकि ऐसा ही रहे?"),
+                t("You stayed under {0} today 🎉", limit),
+                t("{0} reels. Lock reels till morning so it stays that way?", todayCount),
                 route = "home", actions = actions
             )
         }
@@ -264,8 +264,8 @@ class BrainPalAlarmReceiver : BroadcastReceiver() {
                 p.edit().putBoolean("flutter.widget_tip2_shown", true).apply()
                 Notifier.show(
                     context, Notifier.ID_WIDGET_TIP, Notifier.CH_REMINDERS,
-                    t("See my reels at a glance", "अपनी रील्स एक नज़र में देखें"),
-                    t("Add the BrainPal widget to your home screen.", "होम स्क्रीन पर BrainPal विजेट लगाएं।"),
+                    t("See my reels at a glance"),
+                    t("Add the ReelBreak widget to your home screen."),
                     route = "add_widget"
                 )
             }
@@ -276,13 +276,13 @@ class BrainPalAlarmReceiver : BroadcastReceiver() {
             val minutes = BrainPalStore.getInt(BrainPalStore.prefs(context), "flutter.reels_seconds_$today", 0) / 60
             val diff = todayCount - yCount
             val cmp = when {
-                diff < 0 -> t("${-diff} fewer than yesterday 💪", "कल से ${-diff} कम 💪")
-                diff > 0 -> t("$diff more than yesterday", "कल से $diff ज़्यादा")
-                else -> t("Same as yesterday", "कल जितनी ही")
+                diff < 0 -> t("{0} fewer than yesterday 💪", -diff)
+                diff > 0 -> t("{0} more than yesterday", diff)
+                else -> t("Same as yesterday")
             }
             Notifier.show(
                 context, Notifier.ID_WRAP, Notifier.CH_REMINDERS,
-                t("Today: $todayCount reels · ${minutes}m", "आज: $todayCount रील्स · ${minutes} मिनट"),
+                t("Today: {0} reels · {1}m", todayCount, minutes),
                 cmp, route = "stats"
             )
         }
@@ -292,8 +292,8 @@ class BrainPalAlarmReceiver : BroadcastReceiver() {
             BrainPalStore.firstTimeToday(context, "weekly_wrapped")) {
             Notifier.show(
                 context, Notifier.ID_WEEKLY, Notifier.CH_REMINDERS,
-                t("Your Reels Wrapped is ready 🎁", "आपका Reels Wrapped तैयार है 🎁"),
-                t("See how your week went.", "देखिए आपका हफ़्ता कैसा रहा।"), route = "wrapped"
+                t("Your Reels Wrapped is ready 🎁"),
+                t("See how your week went."), route = "wrapped"
             )
         }
     }
@@ -307,11 +307,11 @@ class BrainPalAlarmReceiver : BroadcastReceiver() {
         true // can't tell -> don't nag
     }
 
-    private fun isPro(context: Context): Boolean {
-        val p = BrainPalStore.prefs(context)
-        return BrainPalStore.getBool(p, "flutter.has_pro_subscription", false) ||
-            BrainPalStore.getLong(p, "flutter.pro_until", 0L) > System.currentTimeMillis()
-    }
+    private fun isPro(context: Context): Boolean = LockManager.isPro(context)
+
+    /** Free users: a lock button opens the Pro screen instead of locking. */
+    private fun proLockAction(context: Context, label: String, code: Int) =
+        Notifier.Action(label, "", Notifier.openAppIntent(context, Notifier.ID_WIN * 10 + code, "paywall"))
 
     private fun brainState(count: Int): String = when {
         count < 30 -> "Your brain stayed Fresh yesterday. Keep it that way."
@@ -350,21 +350,22 @@ class BrainPalAlarmReceiver : BroadcastReceiver() {
             val title: String
             val body: String
             if (arr.length() == 2) {
-                val other = arr.getJSONObject(if (myRank == 1) 1 else 0).optString("display_name", "your friend")
+                val other = arr.getJSONObject(if (myRank == 1) 1 else 0).optString("display_name", NativeTr.s(context, "your friend"))
                 if (myRank == 1) {
-                    title = if (hi) "आपने कल $other को हराया 🏆" else "You beat $other yesterday 🏆"
-                    body = if (hi) "उनसे कम रील्स। ऐसे ही रहो।" else "Fewer reels than them. Keep it up."
+                    title = NativeTr.s(context, "You beat {0} yesterday 🏆", other)
+                    body = NativeTr.s(context, "Fewer reels than them. Keep it up.")
                 } else {
-                    title = if (hi) "$other ने कल आपको हराया" else "$other beat you yesterday"
-                    body = if (hi) "आज वापस जीतें?" else "Win it back today?"
+                    title = NativeTr.s(context, "{0} beat you yesterday", other)
+                    body = NativeTr.s(context, "Win it back today?")
                 }
             } else if (myRank == 1) {
-                title = if (hi) "आप कल जीते 👑" else "You won yesterday 👑"
-                body = if (hi) "सबसे कम रील्स। ताज बचाए रखो।" else "Fewest reels of everyone. Keep the crown."
+                title = NativeTr.s(context, "You won yesterday 👑")
+                body = NativeTr.s(context, "Fewest reels of everyone. Keep the crown.")
             } else {
                 val suffix = when (myRank) { 2 -> "nd"; 3 -> "rd"; else -> "th" }
-                title = if (hi) "कल आप ${arr.length()} में से $myRank वें थे" else "You came $myRank$suffix of ${arr.length()} yesterday"
-                body = if (hi) "आज एक पायदान ऊपर?" else "Climb a spot today?"
+                title = if (NativeTr.isEnglish(context)) "You came $myRank$suffix of ${arr.length()} yesterday"
+                else NativeTr.s(context, "You came #{0} of {1} yesterday", myRank, arr.length())
+                body = NativeTr.s(context, "Climb a spot today?")
             }
             Notifier.show(context, Notifier.ID_BATTLE_RESULT, Notifier.CH_BATTLE, title, body, route = "battle")
         } catch (_: Exception) {
@@ -396,8 +397,8 @@ class BrainPalAlarmReceiver : BroadcastReceiver() {
             if (run == 0) {
                 Notifier.show(
                     context, Notifier.ID_HAPPY_NIGHTS, Notifier.CH_REMINDERS,
-                    if (hi) "रील्स बंद करके सोए 🌙" else "Slept with reels closed 🌙",
-                    if (hi) "लगातार 3 रातें। ज़ीरो रील्स।" else "3 nights in a row. Zero reels.",
+                    NativeTr.s(context, "Slept with reels closed 🌙"),
+                    NativeTr.s(context, "3 nights in a row. Zero reels."),
                     route = "rate"
                 )
             }

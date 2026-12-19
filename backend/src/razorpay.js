@@ -39,7 +39,7 @@ function createRazorpay({ keyId, keySecret, webhookSecret, fetchImpl } = {}) {
   async function createQr({ amount, description, closeBy, notes }) {
     const q = await call('POST', '/payments/qr_codes', {
       type: 'upi_qr',
-      name: 'BrainPal Pro',
+      name: 'ReelBreak Pro',
       usage: 'single_use',
       fixed_amount: true,
       payment_amount: amount,

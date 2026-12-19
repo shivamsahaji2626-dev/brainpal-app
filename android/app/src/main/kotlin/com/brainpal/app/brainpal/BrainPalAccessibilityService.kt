@@ -35,7 +35,7 @@ import java.util.Locale
 class BrainPalAccessibilityService : AccessibilityService() {
 
     companion object {
-        private const val TAG = "BrainPal"
+        private const val TAG = "ReelBreak"
 
         var isServiceRunning = false
         var onReelCountUpdated: ((Int) -> Unit)? = null
@@ -162,6 +162,7 @@ class BrainPalAccessibilityService : AccessibilityService() {
     private data class ActiveReelInfo(
         val username: String,
         val secondaryKey: String,
+        val fallbackKey: String,
         val usernameBoundsTop: Int,
         val is100PercentVisible: Boolean
     )
@@ -255,6 +256,43 @@ class BrainPalAccessibilityService : AccessibilityService() {
     private var isReceiverRegistered = false
     private var pendingHideRunnable: Runnable? = null
     private var consecutiveNonReelsChecks = 0
+
+    // ── Notification shade / quick settings ──────────────────────────────────
+    // FIX: the bubble is an accessibility overlay, which Android draws ABOVE the notification
+    // shade and the quick-settings panel, so it stayed on top of them. Now, while a big
+    // System UI window (shade, quick settings, control center, lock screen) is open,
+    // the bubble and the nudge card are hidden, and they come back when it closes.
+    @Volatile private var shadeOpen = false
+    private var lastShadeCheckMs = 0L
+    private val shadeRecheck = Runnable { checkSystemShade(force = true) }
+
+    private fun isSystemShadeOpen(): Boolean {
+        val list = try { windows } catch (_: Exception) { null } ?: return false
+        val dm = resources.displayMetrics
+        for (w in list) {
+            if (w.type != AccessibilityWindowInfo.TYPE_SYSTEM) continue
+            val r = android.graphics.Rect()
+            w.getBoundsInScreen(r)
+            // status bar / nav bar / volume slider are small; the shade covers most of the screen
+            if (r.height() > dm.heightPixels * 0.35f && r.width() > dm.widthPixels * 0.6f) return true
+        }
+        return false
+    }
+
+    private fun checkSystemShade(force: Boolean = false) {
+        val now = System.currentTimeMillis()
+        if (!force && now - lastShadeCheckMs < 120) return
+        lastShadeCheckMs = now
+        val open = isSystemShadeOpen()
+        main.removeCallbacks(shadeRecheck)
+        if (open) main.postDelayed(shadeRecheck, 700) // closing is not always reported: check again
+        if (open == shadeOpen) return
+        shadeOpen = open
+        main.post {
+            overlayView?.visibility = if (open) View.INVISIBLE else View.VISIBLE
+        }
+        nudges.setHiddenBySystem(open)
+    }
 
     private fun isTransientSystemPackage(pkg: String?): Boolean {
         if (pkg == null) return false
@@ -449,6 +487,14 @@ class BrainPalAccessibilityService : AccessibilityService() {
             // Notifications / announcements from other apps must never hide the pill
             if (type == AccessibilityEvent.TYPE_NOTIFICATION_STATE_CHANGED ||
                 type == AccessibilityEvent.TYPE_ANNOUNCEMENT) return
+
+            // 0. Notification shade / quick settings / lock screen pulled over the app:
+            //    hide the bubble (and the nudge card) until it goes away.
+            //    (TYPE_WINDOWS_CHANGED has no package name, so this runs before that check.)
+            if (type == AccessibilityEvent.TYPE_WINDOWS_CHANGED ||
+                event.packageName?.toString() == "com.android.systemui") {
+                checkSystemShade()
+            }
 
             val evtPkg = event.packageName?.toString() ?: return
 
@@ -687,8 +733,10 @@ class BrainPalAccessibilityService : AccessibilityService() {
                 visited++
 
                 val viewId = node.viewIdResourceName?.lowercase() ?: ""
-                if (viewId.contains("clips_viewer") || viewId.contains("layout_clips") || viewId.contains("clips_video")) {
-                    hasClipsViewer = true
+                if (node.isVisibleToUser &&
+                    (viewId.contains("clips_viewer") || viewId.contains("layout_clips") || viewId.contains("clips_video"))) {
+                    node.getBoundsInScreen(bounds)
+                    if (bounds.height() >= screenHeight * 0.6) hasClipsViewer = true
                 }
 
                 if (!node.isVisibleToUser) {
@@ -767,23 +815,30 @@ class BrainPalAccessibilityService : AccessibilityService() {
             var rightActionCount = 0
             var hasClipsContainer = false
             var hasAudioTrack = false
+            var hasStoryViewer = false
 
             val deque = ArrayDeque<AccessibilityNodeInfo>()
             deque.add(root)
             var visited = 0
             val bounds = Rect()
 
-            while (deque.isNotEmpty() && visited < 200) {
+            while (deque.isNotEmpty() && visited < 400) {
                 val node = deque.removeFirst()
                 visited++
 
                 val viewId = node.viewIdResourceName?.lowercase() ?: ""
 
-                // Instant container recognition
-                if (viewId.contains("clips_viewer") || viewId.contains("clips_video") ||
-                    viewId.contains("layout_clips") || viewId.contains("reel_viewer") ||
-                    viewId.contains("clips_swipe_refresh_container")) {
-                    hasClipsContainer = true
+                // FIX (bubble on Home / other pages): Instagram keeps the Reels page alive
+                // (invisible) behind other tabs, and the Home feed plays small reels inside
+                // posts. Only a VISIBLE reels player that fills the screen counts now.
+                if (node.isVisibleToUser &&
+                    (viewId.contains("clips_viewer") || viewId.contains("clips_video") ||
+                        viewId.contains("layout_clips") ||
+                        viewId.contains("clips_swipe_refresh_container"))) {
+                    node.getBoundsInScreen(bounds)
+                    if (bounds.height() >= screenHeight * 0.6 && bounds.width() >= screenWidth * 0.9) {
+                        hasClipsContainer = true
+                    }
                 }
 
                 if (!node.isVisibleToUser) {
@@ -799,6 +854,29 @@ class BrainPalAccessibilityService : AccessibilityService() {
                 val lowerText = text.lowercase()
 
                 node.getBoundsInScreen(bounds)
+
+                // 0. STORY SHIELD: Instagram calls Stories "reel" inside (reel_viewer_*), but a
+                //    story is not a Reel. Story viewer ids, or the "Send message" reply box at the
+                //    bottom, mean someone's story is open -> no bubble, no count.
+                if (viewId.contains("reel_viewer") || viewId.contains("story_viewer") ||
+                    viewId.contains("stories_viewer") || viewId.contains("reel_progress") ||
+                    viewId.contains("story_progress") || viewId.contains("story_reply") ||
+                    viewId.contains("reel_reply") || viewId.contains("message_composer")) {
+                    hasStoryViewer = true
+                }
+                // The story reply box at the bottom ("Send message" / "Reply to ..."), in any
+                // app language. Full-screen Reels never have a typing box there (the comments
+                // sheet is handled separately as a modal).
+                if (bounds.top > screenHeight * 0.80) {
+                    val cls = node.className?.toString() ?: ""
+                    val hint = if (android.os.Build.VERSION.SDK_INT >= 26) (node.hintText?.toString()?.lowercase() ?: "") else ""
+                    if (lowerText == "send message" || lowerDesc == "send message" || hint.contains("send message") ||
+                        lowerText.startsWith("reply to ") || lowerDesc.startsWith("reply to ") || hint.startsWith("reply to ") ||
+                        lowerText.contains("मैसेज भेजें") || hint.contains("मैसेज भेजें") ||
+                        (cls.endsWith("EditText") && (hint.contains("message") || hint.contains("reply")))) {
+                        hasStoryViewer = true
+                    }
+                }
 
                 // 1. HARD HOME FEED SHIELD (Stories tray or top Instagram logo) -> Disqualify Home Feed!
                 if (lowerText.contains("your story") || lowerDesc.contains("your story") ||
@@ -833,8 +911,9 @@ class BrainPalAccessibilityService : AccessibilityService() {
                     }
                 }
 
-                // 5. Right-side action column (Like, Comment, Share, Remix, Audio)
-                if (bounds.right > screenWidth * 0.55 && bounds.top > screenHeight * 0.15 && bounds.bottom < screenHeight * 0.95) {
+                // 5. Right-side action column of a reel (Like, Comment, Share, Remix):
+                //    the buttons sit at the far right edge. Feed posts have them on the left.
+                if (bounds.left > screenWidth * 0.78 && bounds.top > screenHeight * 0.3 && bounds.bottom < screenHeight * 0.95) {
                     if (lowerDesc.contains("like") || lowerDesc.contains("comment") ||
                         lowerDesc.contains("share") || lowerDesc.contains("remix") ||
                         lowerDesc.contains("repost") || viewId.contains("like_button") ||
@@ -858,12 +937,16 @@ class BrainPalAccessibilityService : AccessibilityService() {
                 return false
             }
 
-            // If user is on home feed tab and no clips container is open
-            if (isHomeTabSelected && !hasClipsContainer && !hasReelsTopHeader) {
+            // Someone's story is open: not Reels. The story viewer is drawn ON TOP of the page
+            // it was opened from, and Android still reports that page (Reels tab, Home) as
+            // "visible", so a story opened over Reels used to look like Reels. Story wins.
+            if (hasStoryViewer) {
                 return false
             }
 
-            if (isOtherTabSelected && !isReelsTabSelected && !hasClipsContainer) {
+            // Home / Search / Profile / Messages tab: not Reels, unless a full-screen
+            // reel was opened from there (then the big reels player is on screen).
+            if ((isHomeTabSelected || isOtherTabSelected) && !isReelsTabSelected && !hasClipsContainer) {
                 return false
             }
 
@@ -877,8 +960,9 @@ class BrainPalAccessibilityService : AccessibilityService() {
             // 3. Top Reels header is visible
             if (hasReelsTopHeader) return true
 
-            // 4. Right side actions or audio track present without home feed markers
-            if (rightActionCount >= 1 || (hasAudioTrack && !isHomeTabSelected)) return true
+            // 4. A reel's right-side buttons (2+ of Like / Comment / Share) together with
+            //    its audio line. One button or audio alone (feed posts) is not enough.
+            if (rightActionCount >= 2 && hasAudioTrack) return true
 
             return false
         } catch (_: Exception) {
@@ -1219,13 +1303,19 @@ class BrainPalAccessibilityService : AccessibilityService() {
             val containerSettled = !hasVideoContainer || isVideoContainerFullScreen
             val is100PercentVisible = !hasModalSheet && containerSettled && (chosenUsername.isEmpty() || usernameInSettledZone)
 
-            val secondaryKey = listOf(captionSnippet, audioSnippet)
+            // FIX (same creator's next reel not counted): the audio of a creator's reels is
+            // usually the same ("Original audio - <creator>"), so creator + audio looked like
+            // the SAME reel and their next reel was skipped. Only the caption tells two reels
+            // of one creator apart; the audio is used only when no username is visible at all.
+            val secondaryKey = captionSnippet
+            val fallbackKey = listOf(captionSnippet, audioSnippet)
                 .filter { it.isNotBlank() }
                 .joinToString("|")
 
             return ActiveReelInfo(
                 username = chosenUsername,
                 secondaryKey = secondaryKey,
+                fallbackKey = fallbackKey,
                 usernameBoundsTop = chosenTop,
                 is100PercentVisible = is100PercentVisible
             )
@@ -1255,7 +1345,7 @@ class BrainPalAccessibilityService : AccessibilityService() {
      */
     private fun baseIdentityOf(info: ActiveReelInfo): String = when {
         info.username.isNotBlank() -> info.username
-        info.secondaryKey.isNotBlank() -> "~" + info.secondaryKey
+        info.fallbackKey.isNotBlank() -> "~" + info.fallbackKey
         else -> ""
     }
 
@@ -1421,8 +1511,9 @@ class BrainPalAccessibilityService : AccessibilityService() {
     }
 
     /**
-     * Key used to remember an Instagram reel for the day: creator + caption/audio.
-     * Empty when the caption/audio is unknown (creator alone would block all their reels).
+     * Key used to remember an Instagram reel for the day: creator + caption.
+     * Empty when the caption is unknown (creator alone, or creator + their usual audio,
+     * would block all their reels).
      */
     private fun seenKeyOf(info: ActiveReelInfo): String =
         if (info.secondaryKey.isBlank()) "" else info.username + "|" + info.secondaryKey
@@ -1678,7 +1769,7 @@ class BrainPalAccessibilityService : AccessibilityService() {
             .putLong("flutter.pill_hidden_until", System.currentTimeMillis() + ms).apply()
         removePill()
         try {
-            android.widget.Toast.makeText(this, "Counter hidden for 1 hour", android.widget.Toast.LENGTH_SHORT).show()
+            android.widget.Toast.makeText(this, NativeTr.s(this@BrainPalAccessibilityService, "Counter hidden for 1 hour"), android.widget.Toast.LENGTH_SHORT).show()
         } catch (_: Exception) {}
     }
 
@@ -1845,6 +1936,7 @@ class BrainPalAccessibilityService : AccessibilityService() {
 
             overlayView = pill
             wm.addView(pill, params)
+            if (shadeOpen) pill.visibility = View.INVISIBLE // notification shade is down
             isOverlayAttached = true
 
             startWatchdog()
@@ -1943,8 +2035,8 @@ class BrainPalAccessibilityService : AccessibilityService() {
                     setTextColor(Color.parseColor("#FFB367"))
                     gravity = Gravity.CENTER
                 }
-                val exitButton = makeButton("Exit Reels", true) { exitReels() }
-                val challengeButton = makeButton("Unlock with a challenge", false) { openChallenge() }
+                val exitButton = makeButton(NativeTr.s(this@BrainPalAccessibilityService, "Exit Reels"), true) { exitReels() }
+                val challengeButton = makeButton(NativeTr.s(this@BrainPalAccessibilityService, "Unlock with a challenge"), false) { openChallenge() }
 
                 fun lp(top: Int): LinearLayout.LayoutParams = LinearLayout.LayoutParams(
                     ViewGroup.LayoutParams.MATCH_PARENT,
@@ -2009,24 +2101,24 @@ class BrainPalAccessibilityService : AccessibilityService() {
         val count = maxOf(0, cachedTodayCount)
         val (title, subtitle) = when (state.kind) {
             LockManager.KIND_COOLDOWN -> Pair(
-                "Cooldown time ⏳",
-                "Take a short break.\nReels unlock when the timer ends."
+                NativeTr.s(this@BrainPalAccessibilityService, "Cooldown time ⏳"),
+                NativeTr.s(this@BrainPalAccessibilityService, "Take a short break.\nReels unlock when the timer ends.")
             )
             LockManager.KIND_NIGHT -> Pair(
-                "Night lock is on 🌙",
-                "Sleep beats one more reel.\nReels open again in the morning."
+                NativeTr.s(this@BrainPalAccessibilityService, "Night lock is on 🌙"),
+                NativeTr.s(this@BrainPalAccessibilityService, "Sleep beats one more reel.\nReels open again in the morning.")
             )
             LockManager.KIND_MANUAL -> Pair(
-                "Reels are locked 🔒",
-                "You chose to take a break.\nReels open when the timer ends."
+                NativeTr.s(this@BrainPalAccessibilityService, "Reels are locked 🔒"),
+                NativeTr.s(this@BrainPalAccessibilityService, "You chose to take a break.\nReels open when the timer ends.")
             )
             LockManager.KIND_SCHEDULE -> Pair(
-                "Scheduled lock 📅",
-                "Your lock schedule is on right now.\nReels open when it ends."
+                NativeTr.s(this@BrainPalAccessibilityService, "Scheduled lock 📅"),
+                NativeTr.s(this@BrainPalAccessibilityService, "Your lock schedule is on right now.\nReels open when it ends.")
             )
             else -> Pair(
-                "Daily limit reached",
-                "You watched $count reels today.\nReels open again at midnight."
+                NativeTr.s(this@BrainPalAccessibilityService, "Daily limit reached"),
+                NativeTr.s(this@BrainPalAccessibilityService, "You watched {0} reels today.\nReels open again at midnight.", count)
             )
         }
         lockMascot?.setMood(

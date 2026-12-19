@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 import '../theme/app_theme.dart';
 import '../services/native_bridge_service.dart';
+import '../services/auto_tr.dart';
 
 /// Short feature tour shown once after setup.
 Future<void> showProTour(BuildContext context) {
@@ -28,7 +29,7 @@ class _ProTourState extends State<_ProTour> {
     ('🔒', 'Lock reels anytime', 'Daily limit, cooldown, night lock, schedules — or a quick 1-hour lock from Home.'),
     ('⚔️', 'Battle a friend to scroll less', 'Invite friends. Whoever scrolls fewer reels wins the day.'),
     ('🤡', 'A roast every 50 reels', 'Funny roasts in your language when you overdo it.'),
-    ('⭐', 'Help others find BrainPal', 'If BrainPal helps you, a rating on Play means a lot.'),
+    ('⭐', 'Help others find ReelBreak', 'If ReelBreak helps you, a rating on Play means a lot.'),
   ];
 
   @override
@@ -49,7 +50,7 @@ class _ProTourState extends State<_ProTour> {
           children: [
             Align(
               alignment: Alignment.centerRight,
-              child: TextButton(onPressed: () => Navigator.pop(context), child: const Text('Skip')),
+              child: TextButton(onPressed: () => Navigator.pop(context), child: Text(L('Skip'))),
             ),
             Expanded(
               child: PageView(
@@ -63,11 +64,11 @@ class _ProTourState extends State<_ProTour> {
                             children: [
                               Text(s.$1, style: const TextStyle(fontSize: 64)),
                               const SizedBox(height: 16),
-                              Text(s.$2,
+                              Text(L(s.$2),
                                   textAlign: TextAlign.center,
                                   style: GoogleFonts.outfit(fontSize: 22, fontWeight: FontWeight.w800, color: Colors.white)),
                               const SizedBox(height: 8),
-                              Text(s.$3,
+                              Text(L(s.$3),
                                   textAlign: TextAlign.center,
                                   style: GoogleFonts.inter(fontSize: 14, color: AppTheme.textGrey)),
                             ],
@@ -110,7 +111,7 @@ class _ProTourState extends State<_ProTour> {
                       _page.nextPage(duration: const Duration(milliseconds: 250), curve: Curves.easeOut);
                     }
                   },
-                  child: Text(last ? 'Rate us on Play' : 'Next', style: GoogleFonts.inter(fontWeight: FontWeight.w800)),
+                  child: Text(last ? L('Rate us on Play') : L('Next'), style: GoogleFonts.inter(fontWeight: FontWeight.w800)),
                 ),
               ),
             ),

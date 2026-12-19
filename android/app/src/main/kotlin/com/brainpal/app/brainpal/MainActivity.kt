@@ -22,12 +22,12 @@ class MainActivity : FlutterActivity() {
     private var methodChannel: MethodChannel? = null
     private var pendingRoute: String? = null
 
-    /** Route from the lock screen extra, or "invite:CODE" from a brainpal://invite/CODE link. */
+    /** Route from the lock screen extra, or "invite:CODE" from a reelbreak://invite/CODE link. */
     private fun routeFromIntent(intent: Intent?): String? {
         if (intent == null) return null
         intent.getStringExtra(EXTRA_ROUTE)?.let { return it }
         val data = intent.data ?: return null
-        if (data.scheme == "brainpal" && data.host == "invite") {
+        if (data.scheme == "reelbreak" && data.host == "invite") {
             val code = data.pathSegments?.firstOrNull()?.trim()?.uppercase()
             if (!code.isNullOrEmpty() && code.matches(Regex("^[A-Z0-9-]{4,16}$"))) return "invite:$code"
         }
@@ -129,7 +129,7 @@ class MainActivity : FlutterActivity() {
     private fun shareImage(bytes: ByteArray, text: String): Boolean {
         return try {
             val dir = java.io.File(cacheDir, "share").apply { mkdirs() }
-            val file = java.io.File(dir, "brainpal_share.png")
+            val file = java.io.File(dir, "reelbreak_share.png")
             file.writeBytes(bytes)
             val uri = androidx.core.content.FileProvider.getUriForFile(this, "$packageName.share", file)
             val send = Intent(Intent.ACTION_SEND).apply {
@@ -504,17 +504,18 @@ class MainActivity : FlutterActivity() {
                     }
                 }
                 "requestIgnoreBatteryOptimization" -> {
+                    // Google Play: the direct "Allow ignore battery optimisation?" popup needs the
+                    // REQUEST_IGNORE_BATTERY_OPTIMIZATIONS permission, which Play allows only for a
+                    // few kinds of apps. So we open the battery optimisation list instead, where the
+                    // user picks BrainPal -> "Don't optimise" (same result, no special permission).
                     try {
                         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
-                            val intent = Intent(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS).apply {
-                                data = Uri.parse("package:$packageName")
+                            val intent = Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS).apply {
                                 flags = Intent.FLAG_ACTIVITY_NEW_TASK
                             }
                             startActivity(intent)
-                            result.success(true)
-                        } else {
-                            result.success(true)
                         }
+                        result.success(true)
                     } catch (e: Exception) {
                         try {
                             val intent = Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS).apply {
@@ -670,7 +671,7 @@ class MainActivity : FlutterActivity() {
                 }
                 "saveBackupFile" -> saveBackupFile(
                     call.argument<String>("json") ?: "{}",
-                    call.argument<String>("name") ?: "brainpal-backup.json",
+                    call.argument<String>("name") ?: "reelbreak-backup.json",
                     result
                 )
                 "openBackupFile" -> openBackupFile(result)
@@ -841,7 +842,7 @@ class MainActivity : FlutterActivity() {
                                 type = "text/plain"
                                 putExtra(Intent.EXTRA_TEXT, text)
                             }
-                            startActivity(Intent.createChooser(send, "Invite a friend").apply {
+                            startActivity(Intent.createChooser(send, NativeTr.s(this@MainActivity, "Invite a friend")).apply {
                                 flags = Intent.FLAG_ACTIVITY_NEW_TASK
                             })
                             ok = true
@@ -880,7 +881,7 @@ class MainActivity : FlutterActivity() {
                 }
                 "showNotification" -> {
                     // A push message that arrived while the app is open
-                    val title = call.argument<String>("title") ?: "BrainPal"
+                    val title = call.argument<String>("title") ?: "ReelBreak"
                     val body = call.argument<String>("body") ?: ""
                     val route = call.argument<String>("route")
                     Notifier.show(this, Notifier.ID_PUSH + (System.currentTimeMillis() % 50).toInt(),

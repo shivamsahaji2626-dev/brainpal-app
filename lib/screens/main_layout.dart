@@ -20,6 +20,8 @@ import 'paywall_screen.dart';
 import 'gift_box_screen.dart';
 import '../services/backend_service.dart';
 import '../widgets/pro_tour.dart';
+import '../services/auto_tr.dart';
+import '../services/remote_settings.dart';
 
 class MainLayout extends StatefulWidget {
   const MainLayout({super.key});
@@ -68,7 +70,8 @@ class _MainLayoutState extends State<MainLayout> with WidgetsBindingObserver {
       NativeBridgeService.instance.routeRequest.value = null;
       if (route != null) _openRoute(route);
       if (!mounted) return;
-      if (!StorageService.instance.proTourShown) {
+      // The Pro tour ends on the Pro screen: only once payments are on.
+      if (!StorageService.instance.proTourShown && RemoteSettings.instance.paymentsOn.value) {
         await StorageService.instance.markProTourShown();
         if (mounted) await showProTour(context);
       }
@@ -107,12 +110,12 @@ class _MainLayoutState extends State<MainLayout> with WidgetsBindingObserver {
       barrierDismissible: !mustUpdate,
       builder: (context) => AlertDialog(
         backgroundColor: AppTheme.surface,
-        title: const Text('Update available', style: TextStyle(color: Colors.white)),
-        content: Text(cfg['update_message'] as String? ?? 'A new version is ready.',
+        title: Text(L('Update available'), style: TextStyle(color: Colors.white)),
+        content: Text(cfg['update_message'] as String? ?? L('A new version is ready.'),
             style: const TextStyle(color: AppTheme.textGrey)),
         actions: [
-          if (!mustUpdate) TextButton(onPressed: () => Navigator.pop(context, false), child: const Text('Later')),
-          TextButton(onPressed: () => Navigator.pop(context, true), child: const Text('Update')),
+          if (!mustUpdate) TextButton(onPressed: () => Navigator.pop(context, false), child: Text(L('Later'))),
+          TextButton(onPressed: () => Navigator.pop(context, true), child: Text(L('Update'))),
         ],
       ),
     );
@@ -137,7 +140,7 @@ class _MainLayoutState extends State<MainLayout> with WidgetsBindingObserver {
           .push(MaterialPageRoute(builder: (_) => const ChallengeScreen()))
           .then((_) => _challengeOpen = false);
     } else if (route == 'wrapped') {
-      Navigator.of(context).push(MaterialPageRoute(builder: (_) => const WrappedScreen()));
+      openWrapped(context);
     } else if (route == 'battle') {
       _goToTab(_tabBattle);
     } else if (route == 'stats') {
@@ -162,7 +165,7 @@ class _MainLayoutState extends State<MainLayout> with WidgetsBindingObserver {
         NativeBridgeService.instance.openPlayStore();
       }
     } else if (route.startsWith('invite:')) {
-      // Opened from a battle invite link: brainpal://invite/CODE
+      // Opened from a battle invite link: reelbreak://invite/CODE
       final code = route.substring('invite:'.length);
       setState(() => _currentIndex = _tabBattle);
       showJoinBattleDialog(context, code: code).then((joined) {

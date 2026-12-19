@@ -36,19 +36,19 @@ class BuddyWidgetProvider : AppWidgetProvider() {
             val lastDate = BrainPalStore.getString(BrainPalStore.prefs(context), "flutter.last_reel_date")
 
             val (face, headline) = when {
-                !counting -> MascotArt.TIRED to "Tap to fix!"
-                hour >= 23 || hour < 5 -> (if (count > 0) (MascotArt.TIRED to "Put it down?") else (MascotArt.OKAY to "Sleep well!"))
-                count == 0 && lastDate.isEmpty() -> MascotArt.HAPPY to "I'm counting!"
-                count == 0 -> MascotArt.HAPPY to "Fresh brain!"
-                count > limit -> MascotArt.PANIC to "Take a break?"
-                count >= limit * 0.8 -> MascotArt.TIRED to "Pause here?"
-                yesterday > 0 && count < yesterday && hour >= 18 -> MascotArt.HAPPY to "You scrolled less!"
-                else -> MascotArt.moodFor(count, limit) to "Keep it up!"
+                !counting -> MascotArt.TIRED to NativeTr.s(context, "Tap to fix!")
+                hour >= 23 || hour < 5 -> (if (count > 0) (MascotArt.TIRED to NativeTr.s(context, "Put it down?")) else (MascotArt.OKAY to NativeTr.s(context, "Sleep well!")))
+                count == 0 && lastDate.isEmpty() -> MascotArt.HAPPY to NativeTr.s(context, "I'm counting!")
+                count == 0 -> MascotArt.HAPPY to NativeTr.s(context, "Fresh brain!")
+                count > limit -> MascotArt.PANIC to NativeTr.s(context, "Take a break?")
+                count >= limit * 0.8 -> MascotArt.TIRED to NativeTr.s(context, "Pause here?")
+                yesterday > 0 && count < yesterday && hour >= 18 -> MascotArt.HAPPY to NativeTr.s(context, "You scrolled less!")
+                else -> MascotArt.moodFor(count, limit) to NativeTr.s(context, "Keep it up!")
             }
             val sub = when {
-                !counting -> "counting is off"
-                yesterday > 0 -> "vs $yesterday yesterday"
-                else -> "limit $limit"
+                !counting -> NativeTr.s(context, "counting is off")
+                yesterday > 0 -> NativeTr.s(context, "vs {0} yesterday", yesterday)
+                else -> NativeTr.s(context, "limit {0}", limit)
             }
             val fraction = if (limit > 0) count.toFloat() / limit else 0f
             val bg = when {
@@ -67,7 +67,7 @@ class BuddyWidgetProvider : AppWidgetProvider() {
                     setTextViewText(R.id.buddy_count, "$count")
                 } else {
                     setTextViewText(R.id.buddy_headline, headline)
-                    setTextViewText(R.id.buddy_count, "$count reels today")
+                    setTextViewText(R.id.buddy_count, NativeTr.s(context, "{0} reels today", count))
                     setTextViewText(R.id.buddy_sub, sub)
                 }
             }
@@ -109,7 +109,8 @@ class BattleWidgetProvider : AppWidgetProvider() {
             val views = RemoteViews(context.packageName, R.layout.widget_battle)
             val rows = listOf(R.id.battle_row1, R.id.battle_row2, R.id.battle_row3)
             for (r in rows) views.setTextViewText(r, "")
-            views.setTextViewText(R.id.battle_row1, "Invite a friend to battle")
+            views.setTextViewText(R.id.battle_title, NativeTr.s(context, "⚔️ Scroll Battle"))
+            views.setTextViewText(R.id.battle_row1, NativeTr.s(context, "Invite a friend to battle"))
             views.setTextViewText(R.id.battle_status, "")
             val myToday = BrainPalStore.todayCount(context)
             views.setImageViewBitmap(
@@ -130,13 +131,18 @@ class BattleWidgetProvider : AppWidgetProvider() {
                             val me = e.optBoolean("is_me")
                             if (me) myRank = i + 1
                             if (i < 3) {
-                                val name = if (me) "You" else e.optString("display_name", "Friend")
+                                val name = if (me) NativeTr.s(context, "You") else e.optString("display_name", NativeTr.s(context, "Friend"))
                                 val c = if (me) maxOf(myCount, e.optInt("count")) else e.optInt("count")
                                 views.setTextViewText(rows[i], "${medals[i]} $name · $c")
                             }
                         }
                         val suffix = when (myRank) { 1 -> "st"; 2 -> "nd"; 3 -> "rd"; else -> "th" }
-                        views.setTextViewText(R.id.battle_status, if (myRank > 0) "You're $myRank$suffix of ${arr.length()}" else "")
+                        views.setTextViewText(
+                            R.id.battle_status,
+                            if (myRank <= 0) ""
+                            else if (NativeTr.isEnglish(context)) "You're $myRank$suffix of ${arr.length()}"
+                            else NativeTr.s(context, "You're #{0} of {1}", myRank, arr.length())
+                        )
                     }
                 }
             } catch (_: Exception) {

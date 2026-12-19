@@ -77,8 +77,10 @@ function createApp(db, options = {}) {
   // 3 MB: full cloud backups (every count, hour-by-hour, sessions, settings) grow with use.
   app.use(express.json({ limit: '3mb', verify: (req, res, buf) => { req.rawBody = buf; } }));
 
+  // The app's Play Store ID (applicationId in android/app/build.gradle.kts).
+  const androidPackage = options.androidPackage || 'com.lhkmedia.reelbreak';
   const playStoreUrl =
-    options.playStoreUrl || 'https://play.google.com/store/apps/details?id=com.brainpal.app.brainpal';
+    options.playStoreUrl || `https://play.google.com/store/apps/details?id=${androidPackage}`;
   const publicUrl = (req) =>
     (options.publicUrl || `${req.protocol}://${req.get('host')}`).replace(/\/+$/, '');
 
@@ -92,7 +94,7 @@ function createApp(db, options = {}) {
     options.google ||
     createGoogle({
       serviceAccountJson: options.googleServiceAccountJson,
-      packageName: options.androidPackage || 'com.brainpal.app.brainpal',
+      packageName: androidPackage,
       firebaseProjectId: options.firebaseProjectId,
     });
   // Razorpay UPI (QR / payment link). Tests pass options.razorpay.
@@ -104,12 +106,12 @@ function createApp(db, options = {}) {
       webhookSecret: options.razorpayWebhookSecret,
     });
 
-  const proProducts = String(options.proProductIds || 'brainpal_pro_monthly,brainpal_pro_yearly')
+  const proProducts = String(options.proProductIds || 'reelbreak_pro_monthly,reelbreak_pro_yearly')
     .split(',')
     .map((s) => s.trim())
     .filter(Boolean);
 
-  const passProduct = String(options.proPassId || 'brainpal_pro_pass');
+  const passProduct = String(options.proPassId || 'reelbreak_pro_pass');
   const passDays = parseInt(options.proPassDays, 10) || 30;
 
   /** Push to every phone of a user. Never throws, never slows the request. */
@@ -230,7 +232,7 @@ function createApp(db, options = {}) {
       latest_version_code: parseInt(options.latestVersionCode, 10) || 0,
       min_version_code: parseInt(options.minVersionCode, 10) || 0,
       play_store_url: playStoreUrl,
-      update_message: options.updateMessage || 'A new version of BrainPal is ready.',
+      update_message: options.updateMessage || 'A new version of ReelBreak is ready.',
       billing_verified: !!google.configured,
       pro_product_ids: proProducts,
       push_enabled: !!google.pushConfigured,
@@ -246,7 +248,8 @@ function createApp(db, options = {}) {
    * the Pro screen, ONLY for testing before approval).
    */
   function upiInfo(settings) {
-    const mode = rzp.configured ? settings.upi_payments || 'off' : 'off';
+    // Payments switched off in the admin dashboard = no UPI either.
+    const mode = rzp.configured && settings.payments === 'on' ? settings.upi_payments || 'off' : 'off';
     const plans = [];
     const year = parseInt(settings.rzp_price_year, 10);
     const pass = parseInt(settings.rzp_price_pass, 10);
@@ -304,7 +307,7 @@ function createApp(db, options = {}) {
       const amount = plan.rupees * 100;
       const nowS = Math.floor(Date.now() / 1000);
       const notes = { user_id: req.user.id, plan: plan.id };
-      const description = plan.id === 'year' ? 'BrainPal Pro · 1 year' : `BrainPal Pro · ${plan.days} days`;
+      const description = plan.id === 'year' ? 'ReelBreak Pro · 1 year' : `ReelBreak Pro · ${plan.days} days`;
       let id, url, expiresS;
       if (method === 'qr') {
         expiresS = nowS + 15 * 60;
@@ -1120,14 +1123,14 @@ function createApp(db, options = {}) {
       }
       const safeCode = ID_RE.test(code) ? code : '';
       const intentUrl =
-        `intent://invite/${safeCode}#Intent;scheme=brainpal;package=com.brainpal.app.brainpal;` +
+        `intent://invite/${safeCode}#Intent;scheme=reelbreak;package=${androidPackage};` +
         `S.browser_fallback_url=${encodeURIComponent(playStoreUrl)};end`;
       res.set('Content-Type', 'text/html; charset=utf-8');
       res.send(`<!DOCTYPE html>
 <html lang="en"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>${escapeHtml(name)} challenged you on BrainPal</title>
-<meta property="og:title" content="${escapeHtml(name)} challenged you on BrainPal 🧠">
+<title>${escapeHtml(name)} challenged you on ReelBreak</title>
+<meta property="og:title" content="${escapeHtml(name)} challenged you on ReelBreak 🧠">
 <meta property="og:description" content="Who scrolls fewer reels today? Join the battle.">
 <style>
   body{margin:0;min-height:100vh;display:flex;align-items:center;justify-content:center;background:#0A0907;color:#FCFFFA;font-family:system-ui,-apple-system,Roboto,sans-serif;text-align:center}
@@ -1143,10 +1146,10 @@ function createApp(db, options = {}) {
 <body><div class="card">
   <div class="emoji">🧠⚔️</div>
   <h1>${escapeHtml(name)} challenged you!</h1>
-  <p>Join the BrainPal battle and find out who scrolls fewer reels today.</p>
+  <p>Join the ReelBreak battle and find out who scrolls fewer reels today.</p>
   ${safeCode ? `<div class="code">${safeCode}</div>` : ''}
-  <a class="btn primary" href="${escapeHtml(intentUrl)}">Open in BrainPal</a>
-  <a class="btn secondary" href="${escapeHtml(playStoreUrl)}">Get BrainPal</a>
+  <a class="btn primary" href="${escapeHtml(intentUrl)}">Open in ReelBreak</a>
+  <a class="btn secondary" href="${escapeHtml(playStoreUrl)}">Get ReelBreak</a>
   <p style="font-size:13px">Already have the app? Open Battle → "Join with code" and type the code above.</p>
 </div></body></html>`);
     })

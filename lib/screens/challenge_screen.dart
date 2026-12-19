@@ -7,6 +7,7 @@ import 'package:sensors_plus/sensors_plus.dart';
 import '../theme/app_theme.dart';
 import '../services/storage_service.dart';
 import '../services/native_bridge_service.dart';
+import '../services/auto_tr.dart';
 
 enum ChallengeType { nfc, walk, jump, flip, forehead, thumb, scroll }
 
@@ -56,7 +57,7 @@ class _ChallengeScreenState extends State<ChallengeScreen> {
       appBar: AppBar(
         backgroundColor: AppTheme.background,
         elevation: 0,
-        title: Text(widget.turnOffMode ? 'Turn off lock' : 'Unlock reels',
+        title: Text(widget.turnOffMode ? L('Turn off lock') : L('Unlock reels'),
             style: GoogleFonts.outfit(fontWeight: FontWeight.w800, color: AppTheme.textWhite)),
       ),
       body: SafeArea(
@@ -66,18 +67,18 @@ class _ChallengeScreenState extends State<ChallengeScreen> {
             if (strict) {
               return _centerMessage(
                 '🛡️',
-                'Strict mode is on',
-                'No challenges in strict mode. Reels open when the timer ends.\nYou can turn strict mode off in Reel Locks when no lock is running.',
+                L('Strict mode is on'),
+                L('No challenges in strict mode. Reels open when the timer ends.\nYou can turn strict mode off in Reel Locks when no lock is running.'),
               );
             }
             return ListView(
               padding: const EdgeInsets.fromLTRB(20, 8, 20, 24),
               children: [
-                Text(widget.turnOffMode ? 'To turn off, complete a challenge' : 'Choose a challenge to unlock',
+                Text(widget.turnOffMode ? L('To turn off, complete a challenge') : L('Choose a challenge to unlock'),
                     style: GoogleFonts.outfit(fontSize: 24, fontWeight: FontWeight.w800, color: AppTheme.textWhite)),
                 const SizedBox(height: 6),
                 if (!widget.turnOffMode) ...[
-                  Text('How many reels do you want to watch?',
+                  Text(L('How many reels do you want to watch?'),
                       style: GoogleFonts.inter(fontSize: 14, color: AppTheme.textGrey)),
                   const SizedBox(height: 10),
                   ValueListenableBuilder<int>(
@@ -99,7 +100,7 @@ class _ChallengeScreenState extends State<ChallengeScreen> {
                     ),
                   ),
                   const SizedBox(height: 6),
-                  Text('A running cooldown or quick lock ends completely.',
+                  Text(L('A running cooldown or quick lock ends completely.'),
                       style: GoogleFonts.inter(fontSize: 12, color: AppTheme.textSubtle)),
                 ],
                 const SizedBox(height: 18),
@@ -129,11 +130,11 @@ class _ChallengeScreenState extends State<ChallengeScreen> {
                                 child: Column(
                                   crossAxisAlignment: CrossAxisAlignment.start,
                                   children: [
-                                    Text(c.title,
+                                    Text(L(c.title),
                                         style: GoogleFonts.inter(
                                             fontSize: 17, fontWeight: FontWeight.w800, color: AppTheme.textWhite)),
                                     const SizedBox(height: 2),
-                                    Text(c.type == ChallengeType.nfc ? c.subtitle : '${c.target} ${c.unit} · ${c.subtitle}',
+                                    Text(c.type == ChallengeType.nfc ? L(c.subtitle) : '${c.target} ${L(c.unit)} · ${L(c.subtitle)}',
                                         style: GoogleFonts.inter(fontSize: 13, color: AppTheme.textGrey)),
                                   ],
                                 ),
@@ -223,7 +224,7 @@ class _ChallengeRunScreenState extends State<ChallengeRunScreen> with WidgetsBin
       _sub = accelerometerEventStream(samplingPeriod: SensorInterval.gameInterval).listen(
         _onAccel,
         onError: (_) {
-          if (mounted) setState(() => _hint = 'Motion sensor not available on this phone. Try another challenge.');
+          if (mounted) setState(() => _hint = L('Motion sensor not available on this phone. Try another challenge.'));
         },
       );
     }
@@ -328,9 +329,9 @@ class _ChallengeRunScreenState extends State<ChallengeRunScreen> with WidgetsBin
     } else if (_progress > 0) {
       final sec = _progress.floor();
       final msg = switch (_type) {
-        ChallengeType.flip => 'Paused at $sec sec — flip the phone back down to continue',
-        ChallengeType.forehead => 'Paused at $sec sec — hold it back on your forehead to continue',
-        _ => 'Paused at $sec sec — keep both thumbs on the screen',
+        ChallengeType.flip => Lf('Paused at {0} sec — flip the phone back down to continue', [sec]),
+        ChallengeType.forehead => Lf('Paused at {0} sec — hold it back on your forehead to continue', [sec]),
+        _ => Lf('Paused at {0} sec — keep both thumbs on the screen', [sec]),
       };
       if (_hint != msg) setState(() => _hint = msg);
     }
@@ -385,7 +386,7 @@ class _ChallengeRunScreenState extends State<ChallengeRunScreen> with WidgetsBin
       appBar: AppBar(
         backgroundColor: AppTheme.background,
         elevation: 0,
-        title: Text(info.title, style: GoogleFonts.outfit(fontWeight: FontWeight.w800, color: AppTheme.textWhite)),
+        title: Text(L(info.title), style: GoogleFonts.outfit(fontWeight: FontWeight.w800, color: AppTheme.textWhite)),
       ),
       body: SafeArea(child: body),
     );
@@ -455,7 +456,7 @@ class _ChallengeRunScreenState extends State<ChallengeRunScreen> with WidgetsBin
             SizedBox(
               height: 44,
               child: Text(
-                _hint ?? info.subtitle,
+                _hint ?? L(info.subtitle),
                 textAlign: TextAlign.center,
                 style: GoogleFonts.inter(fontSize: 14, color: _hint != null ? AppTheme.accentOrange : AppTheme.textGrey),
               ),
@@ -468,7 +469,7 @@ class _ChallengeRunScreenState extends State<ChallengeRunScreen> with WidgetsBin
 
   Widget _nfcView() {
     if (!_nfcSupported) {
-      return _centerMessage('📵', 'No NFC on this phone', 'Pick another challenge.');
+      return _centerMessage('📵', L('No NFC on this phone'), L('Pick another challenge.'));
     }
     if (!_nfcEnabled) {
       return Center(
@@ -479,11 +480,11 @@ class _ChallengeRunScreenState extends State<ChallengeRunScreen> with WidgetsBin
             children: [
               const Text('📶', style: TextStyle(fontSize: 64)),
               const SizedBox(height: 12),
-              Text('Enable NFC to use the Tap a card challenge',
+              Text(L('Enable NFC to use the Tap a card challenge'),
                   textAlign: TextAlign.center,
                   style: GoogleFonts.outfit(fontSize: 22, fontWeight: FontWeight.w800, color: Colors.white)),
               const SizedBox(height: 8),
-              Text('This allows us to confirm whether you have tapped the card.',
+              Text(L('This allows us to confirm whether you have tapped the card.'),
                   textAlign: TextAlign.center, style: GoogleFonts.inter(color: AppTheme.textGrey)),
               const SizedBox(height: 20),
               ElevatedButton(
@@ -492,9 +493,9 @@ class _ChallengeRunScreenState extends State<ChallengeRunScreen> with WidgetsBin
                 },
                 style: ElevatedButton.styleFrom(
                     backgroundColor: AppTheme.primaryPeach, foregroundColor: AppTheme.primaryPeachText),
-                child: const Text('Enable'),
+                child: Text(L('Enable')),
               ),
-              TextButton(onPressed: _startNfc, child: const Text('I turned it on')),
+              TextButton(onPressed: _startNfc, child: Text(L('I turned it on'))),
             ],
           ),
         ),
@@ -506,11 +507,11 @@ class _ChallengeRunScreenState extends State<ChallengeRunScreen> with WidgetsBin
         const SizedBox(height: 20),
         const Center(child: Text('💳', style: TextStyle(fontSize: 72))),
         const SizedBox(height: 12),
-        Text('Tap any card to\nwatch reels',
+        Text(L('Tap any card to\nwatch reels'),
             textAlign: TextAlign.center,
             style: GoogleFonts.outfit(fontSize: 26, fontWeight: FontWeight.w800, color: Colors.white)),
         const SizedBox(height: 8),
-        Text('Hold a debit, credit, metro or office ID card to the back of your phone.',
+        Text(L('Hold a debit, credit, metro or office ID card to the back of your phone.'),
             textAlign: TextAlign.center, style: GoogleFonts.inter(color: AppTheme.textGrey)),
         const SizedBox(height: 24),
         Container(
@@ -523,13 +524,13 @@ class _ChallengeRunScreenState extends State<ChallengeRunScreen> with WidgetsBin
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Text('🔒 We never read your card details',
+              Text(L('🔒 We never read your card details'),
                   style: GoogleFonts.inter(fontWeight: FontWeight.w800, color: Colors.white)),
               const SizedBox(height: 6),
-              for (final line in const [
-                'We never read card number or CVV',
-                'We don\'t make any payment',
-                'We only unlock your reels',
+              for (final line in [
+                L('We never read card number or CVV'),
+                L('We don\'t make any payment'),
+                L('We only unlock your reels'),
               ])
                 Text('• $line', style: GoogleFonts.inter(color: AppTheme.textGrey, fontSize: 13)),
             ],
@@ -537,10 +538,10 @@ class _ChallengeRunScreenState extends State<ChallengeRunScreen> with WidgetsBin
         ),
         TextButton(
           onPressed: () => setState(() => _showCardHelp = !_showCardHelp),
-          child: const Text('What cards can I use?'),
+          child: Text(L('What cards can I use?')),
         ),
         if (_showCardHelp)
-          Text('Credit cards · Debit cards · Metro cards · Office ID cards · NFC tags & stickers',
+          Text(L('Credit cards · Debit cards · Metro cards · Office ID cards · NFC tags & stickers'),
               textAlign: TextAlign.center, style: GoogleFonts.inter(color: AppTheme.textGrey)),
       ],
     );
@@ -548,13 +549,13 @@ class _ChallengeRunScreenState extends State<ChallengeRunScreen> with WidgetsBin
 
   Widget _scrollView() {
     final target = widget.info.target;
-    const boring = [
-      'This card is intentionally boring.',
-      'Nothing to see here.',
-      'Still nothing. Keep going.',
-      'Imagine this was a reel. Was it worth it?',
-      'Your thumb is doing great.',
-      'Almost as exciting as a spreadsheet.',
+    final boring = [
+      L('This card is intentionally boring.'),
+      L('Nothing to see here.'),
+      L('Still nothing. Keep going.'),
+      L('Imagine this was a reel. Was it worth it?'),
+      L('Your thumb is doing great.'),
+      L('Almost as exciting as a spreadsheet.'),
     ];
     return Column(
       children: [
@@ -562,7 +563,7 @@ class _ChallengeRunScreenState extends State<ChallengeRunScreen> with WidgetsBin
           padding: const EdgeInsets.all(16),
           child: Row(
             children: [
-              Text('Scrolls left', style: GoogleFonts.inter(color: AppTheme.textGrey)),
+              Text(L('Scrolls left'), style: GoogleFonts.inter(color: AppTheme.textGrey)),
               const Spacer(),
               Text('${(target - _progress).toInt()}',
                   style: GoogleFonts.outfit(fontSize: 22, fontWeight: FontWeight.w900, color: AppTheme.cream)),
@@ -588,7 +589,7 @@ class _ChallengeRunScreenState extends State<ChallengeRunScreen> with WidgetsBin
                 child: Padding(
                   padding: const EdgeInsets.all(24),
                   child: Text(
-                    '#${i + 1}\n\n${boring[i % boring.length]}\n\nbrainpal.app',
+                    '#${i + 1}\n\n${boring[i % boring.length]}\n\nReelBreak',
                     textAlign: TextAlign.center,
                     style: GoogleFonts.inter(fontSize: 18, color: AppTheme.textGrey),
                   ),
@@ -604,19 +605,19 @@ class _ChallengeRunScreenState extends State<ChallengeRunScreen> with WidgetsBin
   String _instruction(ChallengeInfo info) {
     switch (info.type) {
       case ChallengeType.walk:
-        return 'Walk ${info.target} steps\nto unlock';
+        return Lf('Walk {0} steps\nto unlock', [info.target]);
       case ChallengeType.jump:
-        return 'Jump ${info.target} times\nto unlock';
+        return Lf('Jump {0} times\nto unlock', [info.target]);
       case ChallengeType.flip:
-        return 'Keep your phone face\ndown for ${info.target} sec';
+        return Lf('Keep your phone face\ndown for {0} sec', [info.target]);
       case ChallengeType.forehead:
-        return 'Hold your phone on\nforehead for ${info.target} sec';
+        return Lf('Hold your phone on\nforehead for {0} sec', [info.target]);
       case ChallengeType.thumb:
-        return 'Press both thumbs\non the screen for ${info.target} sec';
+        return Lf('Press both thumbs\non the screen for {0} sec', [info.target]);
       case ChallengeType.scroll:
-        return 'Scroll ${info.target} times\nto unlock';
+        return Lf('Scroll {0} times\nto unlock', [info.target]);
       case ChallengeType.nfc:
-        return 'Tap any card';
+        return L('Tap any card');
     }
   }
 
@@ -630,9 +631,9 @@ class _ChallengeRunScreenState extends State<ChallengeRunScreen> with WidgetsBin
           children: [
             const Text('🎉', style: TextStyle(fontSize: 72)),
             const SizedBox(height: 16),
-            Text('Unlocked!', style: GoogleFonts.outfit(fontSize: 30, fontWeight: FontWeight.w900, color: AppTheme.textWhite)),
+            Text(L('Unlocked!'), style: GoogleFonts.outfit(fontSize: 30, fontWeight: FontWeight.w900, color: AppTheme.textWhite)),
             const SizedBox(height: 8),
-            Text('You earned $n more reels.\nUse them wisely 🧠',
+            Text(Lf('You earned {0} more reels.\nUse them wisely 🧠', [n]),
                 textAlign: TextAlign.center, style: GoogleFonts.inter(fontSize: 15, color: AppTheme.textGrey)),
             const SizedBox(height: 32),
             SizedBox(
@@ -645,13 +646,13 @@ class _ChallengeRunScreenState extends State<ChallengeRunScreen> with WidgetsBin
                   shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(28)),
                 ),
                 onPressed: () => SystemNavigator.pop(),
-                child: Text('Back to reels', style: GoogleFonts.inter(fontSize: 16, fontWeight: FontWeight.w800)),
+                child: Text(L('Back to reels'), style: GoogleFonts.inter(fontSize: 16, fontWeight: FontWeight.w800)),
               ),
             ),
             const SizedBox(height: 10),
             TextButton(
               onPressed: () => Navigator.of(context).popUntil((r) => r.isFirst),
-              child: Text('Done for now', style: GoogleFonts.inter(color: AppTheme.textGrey, fontWeight: FontWeight.w700)),
+              child: Text(L('Done for now'), style: GoogleFonts.inter(color: AppTheme.textGrey, fontWeight: FontWeight.w700)),
             ),
           ],
         ),
@@ -669,7 +670,7 @@ Future<bool> confirmTurnOffWhileLocked(BuildContext context) async {
   if (!context.mounted) return false;
   if (storage.strictMode.value) {
     ScaffoldMessenger.of(context).showSnackBar(
-      const SnackBar(content: Text('Strict mode: wait for the timer to end before changing locks.')),
+      SnackBar(content: Text(L('Strict mode: wait for the timer to end before changing locks.'))),
     );
     return false;
   }

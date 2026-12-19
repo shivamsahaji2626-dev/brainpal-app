@@ -6,6 +6,7 @@ import '../services/storage_service.dart';
 import '../widgets/brain_mascot_avatar.dart';
 import '../widgets/primary_button.dart';
 import 'special_offer_screen.dart';
+import '../services/auto_tr.dart';
 
 class OnboardingResultScreen extends StatelessWidget {
   const OnboardingResultScreen({super.key});
@@ -125,7 +126,7 @@ class OnboardingResultScreen extends StatelessWidget {
                             child: Column(
                               children: [
                                 Text(
-                                  '45 Days',
+                                  L('45 Days'),
                                   style: GoogleFonts.outfit(
                                     fontSize: 28,
                                     fontWeight: FontWeight.w800,

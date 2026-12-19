@@ -15,6 +15,12 @@ const IST_OFFSET = 330 * 60 * 1000; // days start at midnight India time
 
 /** Settings the app reads from /app/config. Empty value = app default. */
 const SETTING_KEYS = {
+  // Master switch for everything about paying: Pro screen, offers, gift box, UPI.
+  // off = the app shows no payment anywhere (no new APK needed to switch).
+  payments: ['off', 'on'],
+  // While payments are off: 'free' = everyone gets the Pro features, 'locked' = Pro features
+  // stay locked and show "Pro is coming soon".
+  pro_when_payments_off: ['free', 'locked'],
   require_pro_for_locks: ['default', 'on', 'off'],
   best_plan: ['yearly', 'monthly'],
   show_monthly: ['true', 'false'],
@@ -39,6 +45,8 @@ const NUMERIC = new Set(['rzp_price_year', 'rzp_price_pass']);
 const MAX_LEN = { paywall_reviews: 3000 };
 
 const DEFAULTS = {
+  payments: 'off',
+  pro_when_payments_off: 'free',
   require_pro_for_locks: 'default',
   best_plan: 'yearly',
   show_monthly: 'true',
@@ -103,7 +111,7 @@ function mountAdmin(app, db, { google, proProducts, password, wrap }) {
       const cur = fails.get(ip) || { n: 0, until: 0 };
       fails.set(ip, { n: cur.n + 1, until: Date.now() + 15 * 60 * 1000 });
     }
-    res.set('WWW-Authenticate', 'Basic realm="BrainPal Admin", charset="UTF-8"');
+    res.set('WWW-Authenticate', 'Basic realm="ReelBreak Admin", charset="UTF-8"');
     return res.status(401).type('text/plain').send('Password needed.');
   };
 
@@ -378,7 +386,7 @@ const PAGE = `<!doctype html>
 <html lang="en"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="robots" content="noindex">
-<title>BrainPal Admin</title>
+<title>ReelBreak Admin</title>
 <style>
   *{box-sizing:border-box}
   body{margin:0;background:#100F0D;color:#F2EEE6;font:15px/1.45 system-ui,-apple-system,Segoe UI,Roboto,sans-serif}
@@ -419,7 +427,7 @@ const PAGE = `<!doctype html>
   #toast{position:fixed;bottom:20px;left:50%;transform:translateX(-50%);background:#F2EEE6;color:#100F0D;padding:10px 16px;border-radius:12px;font-weight:700;display:none}
 </style></head>
 <body>
-<header><div class="dot"></div><h1>BrainPal Admin</h1><span class="muted" id="stamp"></span></header>
+<header><div class="dot"></div><h1>ReelBreak Admin</h1><span class="muted" id="stamp"></span></header>
 <nav id="tabs"></nav>
 <main id="view"><p class="muted">Loading…</p></main>
 <div id="toast"></div>
@@ -428,7 +436,7 @@ const $ = (s) => document.querySelector(s);
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const fmt = (ms) => ms ? new Date(ms).toLocaleString('en-IN', {day:'numeric', month:'short', year:'numeric', hour:'2-digit', minute:'2-digit'}) : '—';
 const fmtDay = (ms) => ms ? new Date(ms).toLocaleDateString('en-IN', {day:'numeric', month:'short', year:'numeric'}) : '—';
-const planName = (p) => ({brainpal_pro_monthly:'Monthly', brainpal_pro_yearly:'Yearly', brainpal_pro_pass:'Pay once (30 days)', free_pro_days:'Free days'}[p] || p);
+const planName = (p) => ({reelbreak_pro_monthly:'Monthly', reelbreak_pro_yearly:'Yearly', reelbreak_pro_pass:'Pay once (30 days)', brainpal_pro_monthly:'Monthly', brainpal_pro_yearly:'Yearly', brainpal_pro_pass:'Pay once (30 days)', free_pro_days:'Free days'}[p] || p);
 function toast(t){const e=$('#toast');e.textContent=t;e.style.display='block';clearTimeout(e._t);e._t=setTimeout(()=>e.style.display='none',2600);}
 async function api(path, body){
   const r = await fetch('/admin/api/' + path, body ? {method:'POST', headers:{'content-type':'application/json'}, body: JSON.stringify(body)} : {});
@@ -539,14 +547,18 @@ const VIEWS = {
     const opt = (v, cur, label) => '<option value="' + v + '"' + (v === cur ? ' selected' : '') + '>' + label + '</option>';
     $('#view').innerHTML = '<h2>App settings</h2><div class="card">' +
       '<p class="note">The app reads these every time it opens. No new APK needed.</p>' +
-      '<label class="f">Blocks need Pro?</label><select id="s_req">' + opt('default', s.require_pro_for_locks, 'As in the app (config.dart)') + opt('on', s.require_pro_for_locks, 'Yes – locks are Pro only') + opt('off', s.require_pro_for_locks, 'No – locks are free') + '</select>' +
+      '<p class="muted">Locks, charts of past days and Weekly Wrapped are Pro features. To test, give yourself Pro in Users.</p>' +
+      '<h3 style="margin-top:8px">Payments</h3>' +
+      '<label class="f">Payments in the app <span class="muted">(Off = no Pro screen, offers, gift box or UPI anywhere in the app)</span></label><select id="s_pay">' + opt('off', s.payments, 'Off – app shows no payment') + opt('on', s.payments, 'On – Pro screen and payments are live') + '</select>' +
+      '<label class="f">While payments are Off, Pro features are</label><select id="s_free">' + opt('free', s.pro_when_payments_off, 'Free for everyone') + opt('locked', s.pro_when_payments_off, 'Locked – shows "Pro is coming soon"') + '</select>' +
+      '<p class="muted">Turn On only after the yearly and monthly products are active in Play Console. People who already bought Pro keep it either way.</p>' +
+      '<h3 style="margin-top:22px">Pro screen</h3>' +
       '<label class="f">Plan marked "Best value"</label><select id="s_best">' + opt('yearly', s.best_plan, 'Yearly') + opt('monthly', s.best_plan, 'Monthly') + '</select>' +
       '<label class="f">Show monthly plan</label><select id="s_month">' + opt('true', s.show_monthly, 'Yes') + opt('false', s.show_monthly, 'No – only yearly') + '</select>' +
       '<label class="f">Pro screen title <span class="muted">(empty = default)</span></label><input id="s_title" style="width:100%" maxlength="60" value="' + esc(s.paywall_title) + '">' +
       '<label class="f">Pro screen subtitle <span class="muted">(empty = default)</span></label><input id="s_sub" style="width:100%" maxlength="120" value="' + esc(s.paywall_subtitle) + '">' +
       '<label class="f">Play Integrity (anti-piracy)</label><select id="s_int">' + opt('off', s.integrity_mode, 'Off') + opt('log', s.integrity_mode, 'Only count (show in Overview)') + opt('block', s.integrity_mode, 'Block copies not from Play Store') + '</select>' +
       '<label class="f">Notice on Today screen <span class="muted">(empty = none, e.g. "Diwali offer: 50% off Pro!")</span></label><input id="s_notice" style="width:100%" maxlength="140" value="' + esc(s.home_notice) + '">' +
-      '<label class="f">Past days hour-by-hour chart</label><select id="s_past">' + opt('off', s.past_stats_need_pro, 'Free for everyone') + opt('on', s.past_stats_need_pro, 'Pro only (today stays free)') + '</select>' +
       '<h3 style="margin-top:22px">UPI payments (Razorpay)</h3>' +
       '<label class="f">UPI payments <span class="muted">(needs RAZORPAY_KEY_ID / RAZORPAY_KEY_SECRET on the server)</span></label><select id="s_upi">' + opt('off', s.upi_payments, 'Off') + opt('choice', s.upi_payments, 'On – Google choice screen (after Google approves User Choice Billing)') + opt('test', s.upi_payments, 'TEST only – UPI button on Pro screen (do not use in public release)') + '</select>' +
       '<label class="f">UPI price: 1 year, pay once (₹) <span class="muted">(empty = not offered)</span></label><input id="s_rzy" inputmode="numeric" maxlength="6" value="' + esc(s.rzp_price_year) + '">' +
@@ -554,8 +566,8 @@ const VIEWS = {
       '<label class="f">Reviews on the Pro screen <span class="muted">(real reviews only, e.g. from Play Store. One per line: Name | 5 | review text. Empty = hidden)</span></label><textarea id="s_reviews" rows="6" style="width:100%" maxlength="3000">' + esc(s.paywall_reviews) + '</textarea>' +
       '<div style="margin-top:18px"><button class="btn" id="save">Save settings</button></div></div>';
     $('#save').onclick = async () => {
-      try { await api('settings', {require_pro_for_locks: $('#s_req').value, best_plan: $('#s_best').value, show_monthly: $('#s_month').value,
-        paywall_title: $('#s_title').value, paywall_subtitle: $('#s_sub').value, home_notice: $('#s_notice').value, integrity_mode: $('#s_int').value, paywall_reviews: $('#s_reviews').value, past_stats_need_pro: $('#s_past').value,
+      try { await api('settings', {payments: $('#s_pay').value, pro_when_payments_off: $('#s_free').value, best_plan: $('#s_best').value, show_monthly: $('#s_month').value,
+        paywall_title: $('#s_title').value, paywall_subtitle: $('#s_sub').value, home_notice: $('#s_notice').value, integrity_mode: $('#s_int').value, paywall_reviews: $('#s_reviews').value,
         upi_payments: $('#s_upi').value, rzp_price_year: $('#s_rzy').value, rzp_price_pass: $('#s_rzp').value}); toast('Saved. Users get it next time they open the app.'); }
       catch(e){ toast('Error: ' + e.message); }
     };

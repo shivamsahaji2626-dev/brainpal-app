@@ -7,6 +7,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import '../config.dart';
 import 'native_bridge_service.dart';
 import 'storage_service.dart';
+import 'auto_tr.dart';
 
 class BackendException implements Exception {
   final String code;
@@ -139,29 +140,29 @@ class BackendService {
   String _messageFor(String code) {
     switch (code) {
       case 'user_not_found':
-        return 'No BrainPal user with this code. Check the code and try again.';
+        return L('No ReelBreak user with this code. Check the code and try again.');
       case 'invalid_code':
-        return 'That code doesn\'t look right.';
+        return L('That code doesn\'t look right.');
       case 'cannot_invite_self':
-        return 'That\'s your own code! Share it with a friend.';
+        return L('That\'s your own code! Share it with a friend.');
       case 'friend_limit_reached':
-        return 'Friend limit reached (50).';
+        return L('Friend limit reached (50).');
       case 'not_friends':
-        return 'You are not friends anymore.';
+        return L('You are not friends anymore.');
       case 'too_many_reactions':
-        return 'Easy! You sent enough reactions today.';
+        return L('Easy! You sent enough reactions today.');
       case 'too_many_requests':
-        return 'Too many tries. Please wait a bit.';
+        return L('Too many tries. Please wait a bit.');
       case 'google_not_configured':
-        return 'Google login is not set up on the server yet.';
+        return L('Google login is not set up on the server yet.');
       case 'invalid_google_token':
-        return 'Google sign-in could not be verified. Try again.';
+        return L('Google sign-in could not be verified. Try again.');
       case 'backup_too_large':
-        return 'Backup is too large.';
+        return L('Backup is too large.');
       case 'invalid_token':
-        return 'Your battle profile was reset. Please create it again.';
+        return L('Your battle profile was reset. Please create it again.');
       default:
-        return 'Something went wrong ($code). Try again.';
+        return Lf('Something went wrong ({0}). Try again.', [code]);
     }
   }
 

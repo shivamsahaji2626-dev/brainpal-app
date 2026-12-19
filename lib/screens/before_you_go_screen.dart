@@ -4,6 +4,7 @@ import '../theme/app_theme.dart';
 import '../widgets/brain_mascot_avatar.dart';
 import 'privacy_safety_screen.dart';
 import 'special_offer_screen.dart';
+import '../services/auto_tr.dart';
 
 class BeforeYouGoScreen extends StatelessWidget {
   const BeforeYouGoScreen({super.key});
@@ -30,7 +31,7 @@ class BeforeYouGoScreen extends StatelessWidget {
 
               // "Before you go"
               Text(
-                'Before you go',
+                L('Before you go'),
                 style: GoogleFonts.outfit(
                   fontSize: 34,
                   fontWeight: FontWeight.w800,
@@ -69,7 +70,7 @@ class BeforeYouGoScreen extends StatelessWidget {
                       ),
                       const SizedBox(height: 12),
                       Text(
-                        'Reels cost you',
+                        L('Reels cost you'),
                         style: GoogleFonts.inter(
                           fontSize: 14,
                           fontWeight: FontWeight.w600,
@@ -104,7 +105,7 @@ class BeforeYouGoScreen extends StatelessWidget {
                       ),
                       const SizedBox(height: 12),
                       Text(
-                        'BrainPal costs',
+                        L('ReelBreak costs'),
                         style: GoogleFonts.inter(
                           fontSize: 14,
                           fontWeight: FontWeight.w600,
@@ -119,7 +120,7 @@ class BeforeYouGoScreen extends StatelessWidget {
               const SizedBox(height: 8),
 
               Text(
-                'a year',
+                L('a year'),
                 style: GoogleFonts.inter(
                   fontSize: 14,
                   color: AppTheme.textSubtle,
@@ -137,7 +138,7 @@ class BeforeYouGoScreen extends StatelessWidget {
                   border: Border.all(color: const Color(0xFF2C2822)),
                 ),
                 child: Text(
-                  'Less than ₹1 a day',
+                  L('Less than ₹1 a day'),
                   style: GoogleFonts.inter(
                     fontSize: 14,
                     fontWeight: FontWeight.w600,
@@ -172,7 +173,7 @@ class BeforeYouGoScreen extends StatelessWidget {
                     ),
                   ),
                   child: Text(
-                    'Keep my 70% gift',
+                    L('Keep my 70% gift'),
                     style: GoogleFonts.inter(
                       fontSize: 17,
                       fontWeight: FontWeight.w800,
@@ -199,7 +200,7 @@ class BeforeYouGoScreen extends StatelessWidget {
                 child: Padding(
                   padding: const EdgeInsets.symmetric(vertical: 8.0),
                   child: Text(
-                    'Not now',
+                    L('Not now'),
                     style: GoogleFonts.inter(
                       fontSize: 15,
                       fontWeight: FontWeight.w600,

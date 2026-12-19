@@ -13,11 +13,12 @@ import '../widgets/login_sheet.dart';
 import '../widgets/brain_mascot_avatar.dart';
 import '../widgets/ui_kit.dart';
 import 'upi_checkout_screen.dart';
+import '../services/auto_tr.dart';
 
 /// Opens the Pro screen when a Pro-only feature is used without Pro.
-/// Returns true when the user may go on (Pro, or Pro locks switched off in config).
+/// Returns true when the user may go on (= has Pro).
 Future<bool> requirePro(BuildContext context) async {
-  if (!RemoteSettings.instance.locksNeedPro || StorageService.instance.isPro) return true;
+  if (StorageService.instance.isPro) return true;
   await openPaywall(context);
   return StorageService.instance.isPro;
 }
@@ -27,6 +28,11 @@ Future<bool> requirePro(BuildContext context) async {
 /// and after buying, "You are Pro now. Sign in so you never lose it".
 Future<void> openPaywall(BuildContext context) async {
   final storage = StorageService.instance;
+  // Admin switched payments Off: no Pro screen. Locked Pro features say "coming soon".
+  if (!RemoteSettings.instance.paymentsOn.value) {
+    if (!storage.isPro) await showProComingSoon(context);
+    return;
+  }
   if (!storage.isPro) {
     if (!await askLoginIfNeeded(context, LoginReason.paywall)) return;
     if (!context.mounted || storage.isPro) return; // Pro came back with the login
@@ -36,6 +42,21 @@ Future<void> openPaywall(BuildContext context) async {
   if (!wasPro && storage.isPro && context.mounted && canOfferGoogleLogin && !isGoogleSignedIn) {
     await showLoginSheet(context, reason: LoginReason.postPurchase);
   }
+}
+
+/// Shown instead of the Pro screen while payments are switched off in the admin dashboard
+/// (and Pro features are set to "Locked").
+Future<void> showProComingSoon(BuildContext context) {
+  return showDialog<void>(
+    context: context,
+    builder: (ctx) => AlertDialog(
+      title: Text(L('Pro is coming soon ✨')),
+      content: Text(L('Pro features will open here very soon. Thank you for waiting!')),
+      actions: [
+        TextButton(onPressed: () => Navigator.of(ctx).pop(), child: Text(L('OK'))),
+      ],
+    ),
+  );
 }
 
 /// "BrainPal Pro" subscription screen.

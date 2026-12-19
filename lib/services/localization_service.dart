@@ -2,6 +2,7 @@ import 'package:flutter/foundation.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'l10n_extra.dart';
 import 'l10n_ui.dart';
+import 'native_bridge_service.dart';
 
 class LocalizationService {
   static final LocalizationService instance = LocalizationService._internal();
@@ -36,7 +37,11 @@ class LocalizationService {
   void setLanguage(String code) {
     if (!supportedLanguages.containsKey(code)) return;
     currentLocale.value = code;
-    SharedPreferences.getInstance().then((p) => p.setString('app_language', code));
+    SharedPreferences.getInstance().then((p) async {
+      await p.setString('app_language', code);
+      // Home-screen widgets show text too: redraw them in the new language.
+      NativeBridgeService.instance.refreshWidget();
+    });
   }
 
   /// Loads the saved language at startup.
@@ -66,7 +71,7 @@ class LocalizationService {
 
   static final Map<String, Map<String, String>> _strings = {
     // Welcome Screen
-    'app_name': {'en': 'BRAINPAL', 'hi': 'ब्रेनपाल'},
+    'app_name': {'en': 'REELBREAK', 'hi': 'रीलब्रेक'},
     'lang_button': {'en': 'English', 'hi': 'हिंदी'},
     'see_reels_count': {'en': 'See your reels count in real-time', 'hi': 'अपनी रील्स की गिनती रियल-टाइम में देखें'},
     'get_started': {'en': 'Get Started', 'hi': 'शुरू करें'},
@@ -134,12 +139,12 @@ class LocalizationService {
     'family_time': {'en': 'family time', 'hi': 'परिवार का समय'},
     'peace_time': {'en': 'peace of mind', 'hi': 'मानसिक सुकून'},
     'starting_today': {'en': 'Starting today.', 'hi': 'आज ही से शुरुआत करें।'},
-    'see_offer': {'en': 'Unlock BrainPal Pro', 'hi': 'ब्रेनपाल प्रो अनलॉक करें'},
+    'see_offer': {'en': 'Unlock ReelBreak Pro', 'hi': 'रीलब्रेक प्रो अनलॉक करें'},
 
     // Paywall / Offer Screen
     'offer_badge': {'en': 'EXCLUSIVE LAUNCH OFFER - 80% OFF', 'hi': 'खास लॉन्च ऑफर - ८०% छूट'},
     'offer_heading': {'en': 'Break Free From Scrolling Addiction', 'hi': 'रील्स की लत से हमेशा के लिए आज़ाद हों'},
-    'offer_sub': {'en': 'Over 250,000+ people took their focus back with BrainPal Pro.', 'hi': '२,५०,००० से अधिक लोग ब्रेनपाल प्रो से अपना फोकस वापस पा चुके हैं।'},
+    'offer_sub': {'en': 'Take your focus back with ReelBreak Pro.', 'hi': 'ReelBreak Pro के साथ अपना फ़ोकस वापस पाएँ।'},
     'expires_in': {'en': 'Offer expires in', 'hi': 'ऑफर समाप्त होने में शेष'},
     'plan_yearly': {'en': 'Yearly VIP Access', 'hi': 'वार्षिक वीआईपी प्लान'},
     'plan_yearly_price': {'en': '₹499 / year (Just ₹41/mo)', 'hi': '₹४९९ / वर्ष (सिर्फ ₹४१/महीना)'},
@@ -154,10 +159,10 @@ class LocalizationService {
 
     // Permissions Screen
     'perm_title': {'en': 'Setup Reel Detection', 'hi': 'रील डिटेक्शन सेटअप करें'},
-    'perm_desc': {'en': 'BrainPal runs 100% locally on your phone. To detect reel scrolls and float the counter over Instagram, enable these 2 settings:', 'hi': 'ब्रेनपाल आपके फोन पर 100% सुरक्षित चलता है। रील स्वाइप पकड़ने और फ्लोटिंग काउंटर के लिए ये सेटिंग्स चालू करें:'},
+    'perm_desc': {'en': 'ReelBreak runs 100% locally on your phone. To detect reel scrolls and float the counter over Instagram, enable these 2 settings:', 'hi': 'रीलब्रेक आपके फोन पर 100% सुरक्षित चलता है। रील स्वाइप पकड़ने और फ्लोटिंग काउंटर के लिए ये सेटिंग्स चालू करें:'},
     'perm_step1_title': {'en': '1. Accessibility Service', 'hi': '१. एक्सेसिबिलिटी सर्विस'},
     'perm_step1_sub': {'en': 'Enables live detection when you swipe reels in Instagram.', 'hi': 'Instagram में रील स्वाइप होते ही गिनने के लिए।'},
-    'perm_step1_guide': {'en': 'Tap "Enable" ➔ Find "BrainPal" in Downloaded/Installed Apps ➔ Turn Switch ON', 'hi': '"चालू करें" दबाएं ➔ Installed Apps में "BrainPal" चुनें ➔ स्विच ON करें'},
+    'perm_step1_guide': {'en': 'Tap "Enable" ➔ Find "ReelBreak" in Downloaded/Installed Apps ➔ Turn Switch ON', 'hi': '"चालू करें" दबाएं ➔ Installed Apps में "ReelBreak" चुनें ➔ स्विच ON करें'},
     'perm_step2_title': {'en': '2. Display Over Other Apps', 'hi': '२. फ्लोटिंग पिल (Overlay)'},
     'perm_step2_sub': {'en': 'Shows the cute live brain counter directly over Instagram.', 'hi': 'Instagram के ऊपर तैरता हुआ लाइव रील काउंटर दिखाता है।'},
     'perm_step3_title': {'en': '3. Unrestricted Battery', 'hi': '३. बैकग्राउंड बैटरी ऑप्टिमाइज़ेशन'},

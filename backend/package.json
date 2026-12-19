@@ -1,7 +1,7 @@
 {
   "name": "brainpal-backend",
   "version": "1.0.0",
-  "description": "BrainPal backend: accounts, invites, scroll battle, reactions",
+  "description": "ReelBreak backend: accounts, invites, scroll battle, reactions",
   "main": "src/server.js",
   "scripts": {
     "start": "node src/server.js",

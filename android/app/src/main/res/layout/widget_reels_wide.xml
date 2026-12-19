@@ -109,7 +109,7 @@
             android:layout_width="0dp"
             android:layout_height="match_parent"
             android:layout_weight="0.36"
-            android:contentDescription="BrainPal mascot"
+            android:contentDescription="ReelBreak mascot"
             android:paddingTop="18dp"
             android:paddingEnd="6dp"
             android:scaleType="fitEnd" />

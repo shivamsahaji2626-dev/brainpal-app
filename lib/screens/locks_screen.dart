@@ -8,6 +8,7 @@ import 'challenge_screen.dart';
 import '../widgets/ui_kit.dart';
 import 'paywall_screen.dart';
 import 'daily_limit_screen.dart';
+import '../services/auto_tr.dart';
 
 /// "Blocks" tab: when reels lock (night, at my limit, all-day breaks, schedules)
 /// plus strict lock and pause. Also opened as a normal page (embedded = false).
@@ -59,7 +60,7 @@ class _LocksScreenState extends State<LocksScreen> {
     HapticFeedback.mediumImpact();
     await storage.quickLock(d, until: until);
     if (mounted) {
-      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Reels locked 🔒')));
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(L('Reels locked 🔒'))));
     }
   }
 
@@ -97,7 +98,7 @@ class _LocksScreenState extends State<LocksScreen> {
   Future<void> _pause() async {
     if (storage.strictMode.value) {
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Blocking can\'t be paused in strict mode.')),
+        SnackBar(content: Text(L('Blocking can\'t be paused in strict mode.'))),
       );
       return;
     }
@@ -110,18 +111,18 @@ class _LocksScreenState extends State<LocksScreen> {
           mainAxisSize: MainAxisSize.min,
           children: [
             const SizedBox(height: 12),
-            Text('How long do you want to turn off blocking?',
+            Text(L('How long do you want to turn off blocking?'),
                 style: GoogleFonts.outfit(fontSize: 18, fontWeight: FontWeight.w800, color: Colors.white)),
             ListTile(
-              title: const Text('Rest of the day', style: TextStyle(color: Colors.white)),
+              title: Text(L('Rest of the day'), style: TextStyle(color: Colors.white)),
               onTap: () => Navigator.pop(context, DateTime(now.year, now.month, now.day + 1)),
             ),
             ListTile(
-              title: const Text('Till tomorrow', style: TextStyle(color: Colors.white)),
+              title: Text(L('Till tomorrow'), style: TextStyle(color: Colors.white)),
               onTap: () => Navigator.pop(context, DateTime(now.year, now.month, now.day + 1, 9)),
             ),
             ListTile(
-              title: const Text('7 days', style: TextStyle(color: Colors.white)),
+              title: Text(L('7 days'), style: TextStyle(color: Colors.white)),
               onTap: () => Navigator.pop(context, now.add(const Duration(days: 7))),
             ),
             const SizedBox(height: 8),
@@ -159,11 +160,11 @@ class _LocksScreenState extends State<LocksScreen> {
   }
 
   String _daysLabel(List<int> days) {
-    const names = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
+    final names = [L('Mon'), L('Tue'), L('Wed'), L('Thu'), L('Fri'), L('Sat'), L('Sun')];
     final sorted = [...days]..sort();
-    if (sorted.length == 7) return 'Every day';
-    if (sorted.join(',') == '1,2,3,4,5') return 'Mon–Fri';
-    if (sorted.join(',') == '6,7') return 'Weekends';
+    if (sorted.length == 7) return L('Every day');
+    if (sorted.join(',') == '1,2,3,4,5') return L('Mon–Fri');
+    if (sorted.join(',') == '6,7') return L('Weekends');
     return sorted.map((d) => names[(d - 1).clamp(0, 6)]).join(', ');
   }
 
@@ -172,7 +173,7 @@ class _LocksScreenState extends State<LocksScreen> {
     final picked = await showTimePicker(
       context: context,
       initialTime: TimeOfDay(hour: current ~/ 60, minute: current % 60),
-      helpText: isStart ? 'When do you sleep?' : 'When do you wake up?',
+      helpText: isStart ? L('When do you sleep?') : L('When do you wake up?'),
     );
     if (picked == null) return;
     final minutes = picked.hour * 60 + picked.minute;
@@ -192,15 +193,14 @@ class _LocksScreenState extends State<LocksScreen> {
       context: context,
       builder: (context) => AlertDialog(
         backgroundColor: AppTheme.surface,
-        title: Text('Turn on Strict mode?', style: GoogleFonts.outfit(color: AppTheme.textWhite, fontWeight: FontWeight.w800)),
+        title: Text(L('Turn on Strict mode?'), style: GoogleFonts.outfit(color: AppTheme.textWhite, fontWeight: FontWeight.w800)),
         content: Text(
-          'When reels are locked there will be no "unlock with a challenge" option. '
-          'You will have to wait for the timer.',
+          L('When reels are locked there will be no "unlock with a challenge" option. You will have to wait for the timer.'),
           style: GoogleFonts.inter(color: AppTheme.textGrey, fontSize: 14),
         ),
         actions: [
-          TextButton(onPressed: () => Navigator.pop(context, false), child: const Text('Cancel')),
-          TextButton(onPressed: () => Navigator.pop(context, true), child: const Text('Turn on')),
+          TextButton(onPressed: () => Navigator.pop(context, false), child: Text(L('Cancel'))),
+          TextButton(onPressed: () => Navigator.pop(context, true), child: Text(L('Turn on'))),
         ],
       ),
     );
@@ -432,9 +432,10 @@ class _LocksScreenState extends State<LocksScreen> {
             ),
             const SizedBox(width: 12),
             PillSwitch(
-              value: value,
+              // Blocks are Pro only: for a free user they show OFF (they don't lock anything)
+              value: value && storage.isPro,
               onChanged: (v) async {
-                // Turning a block ON may need Pro (see kRequireProForLocks in config.dart)
+                // Turning a block ON needs Pro
                 if (v && !await requirePro(context)) return;
                 onChanged(v);
               },
@@ -702,10 +703,10 @@ class _ScheduleEditorState extends State<_ScheduleEditor> {
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Text(widget.initial == null ? 'Add schedule' : 'Edit schedule',
+          Text(widget.initial == null ? L('Add schedule') : L('Edit schedule'),
               style: GoogleFonts.outfit(fontSize: 22, fontWeight: FontWeight.w800, color: Colors.white)),
           const SizedBox(height: 16),
-          Text('Days', style: GoogleFonts.inter(color: AppTheme.textGrey)),
+          Text(L('Days'), style: GoogleFonts.inter(color: AppTheme.textGrey)),
           const SizedBox(height: 8),
           Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
@@ -730,14 +731,14 @@ class _ScheduleEditorState extends State<_ScheduleEditor> {
               Expanded(
                 child: OutlinedButton(
                   onPressed: () => _pick(true),
-                  child: Text('Closes ${storage.formatMinuteOfDay(_start)}'),
+                  child: Text(Lf('Closes {0}', [storage.formatMinuteOfDay(_start)])),
                 ),
               ),
               const SizedBox(width: 10),
               Expanded(
                 child: OutlinedButton(
                   onPressed: () => _pick(false),
-                  child: Text('Opens ${storage.formatMinuteOfDay(_end)}'),
+                  child: Text(Lf('Opens {0}', [storage.formatMinuteOfDay(_end)])),
                 ),
               ),
             ],
@@ -762,7 +763,7 @@ class _ScheduleEditorState extends State<_ScheduleEditor> {
               padding: const EdgeInsets.symmetric(vertical: 14),
               shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(28)),
             ),
-            child: const Text('Save'),
+            child: Text(L('Save')),
           ),
         ],
       ),

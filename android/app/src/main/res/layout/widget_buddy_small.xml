@@ -15,7 +15,7 @@
         android:layout_marginTop="6dp"
         android:layout_marginEnd="6dp"
         android:layout_marginBottom="20dp"
-        android:contentDescription="BrainPal buddy"
+        android:contentDescription="ReelBreak buddy"
         android:scaleType="fitCenter" />
 
     <TextView

@@ -98,17 +98,17 @@ class NativeBridgeService {
   /// Where the "Allow" switch is on this phone brand (shown as a floating hint in Settings).
   Future<String> accessibilityHint() async {
     final m = await getManufacturer();
-    if (m.contains('samsung')) return 'Tap "Installed apps" → "BrainPal Reel Counter" → turn it ON';
+    if (m.contains('samsung')) return 'Tap "Installed apps" → "ReelBreak Counter" → turn it ON';
     if (m.contains('xiaomi') || m.contains('redmi') || m.contains('poco')) {
-      return 'Tap "Downloaded apps" → "BrainPal Reel Counter" → turn it ON';
+      return 'Tap "Downloaded apps" → "ReelBreak Counter" → turn it ON';
     }
     if (m.contains('vivo') || m.contains('iqoo')) {
-      return 'Tap "Downloaded services" → "BrainPal Reel Counter" → ON. A warning shows: wait 10 s, then "Allow"';
+      return 'Tap "Downloaded services" → "ReelBreak Counter" → ON. A warning shows: wait 10 s, then "Allow"';
     }
     if (m.contains('oppo') || m.contains('realme') || m.contains('oneplus')) {
-      return 'Tap "Downloaded apps" → "BrainPal Reel Counter" → turn it ON → "Allow"';
+      return 'Tap "Downloaded apps" → "ReelBreak Counter" → turn it ON → "Allow"';
     }
-    return 'Find "BrainPal Reel Counter" → turn it ON → tap "Allow"';
+    return 'Find "ReelBreak Counter" → turn it ON → tap "Allow"';
   }
 
   Future<void> _handleNativeCall(MethodCall call) async {

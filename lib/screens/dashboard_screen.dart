@@ -14,6 +14,7 @@ import 'paywall_screen.dart';
 import '../services/analytics_service.dart';
 import '../widgets/login_sheet.dart';
 import '../services/remote_settings.dart';
+import '../services/auto_tr.dart';
 
 /// "Today" tab: one ring, the mascot, today's count and one big button.
 class DashboardScreen extends StatefulWidget {
@@ -156,7 +157,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
     } else if (over) {
       sub = count == limit ? t('limit_reached') : tf('over_by', {'n': count - limit, 'limit': limit});
     } else {
-      sub = '${limit - count} left of $limit';
+      sub = Lf('{0} left of {1}', [limit - count, limit]);
     }
 
     return LayoutBuilder(builder: (context, c) {
@@ -254,11 +255,11 @@ class _DashboardScreenState extends State<DashboardScreen> {
     final notice = RemoteSettings.instance.homeNotice.value;
     if (notice.isNotEmpty && !storage.noticeDismissed(notice)) {
       return _banner(
-        '📣 BrainPal',
+        '📣 ReelBreak',
         notice,
-        storage.isPro ? 'OK' : 'Pro',
+        (storage.isPro || !RemoteSettings.instance.paymentsOn.value) ? 'OK' : 'Pro',
         () async {
-          if (storage.isPro) {
+          if (storage.isPro || !RemoteSettings.instance.paymentsOn.value) {
             await storage.dismissNotice(notice);
           } else {
             await openPaywall(context);
@@ -290,12 +291,12 @@ class _DashboardScreenState extends State<DashboardScreen> {
     }
     if (storage.canRepairYesterday && storage.repairsLeftThisMonth > 0) {
       return _banner(
-        'Yesterday: ${storage.yesterdayCount} reels',
-        'Save your ${storage.streakBeforeYesterday}-day streak? ${storage.repairsLeftThisMonth} repairs left.',
-        'Repair',
+        Lf('Yesterday: {0} reels', [storage.yesterdayCount]),
+        Lf('Save your {0}-day streak? {1} repairs left.', [storage.streakBeforeYesterday, storage.repairsLeftThisMonth]),
+        L('Repair'),
         () async {
           if (await storage.repairYesterday() && mounted) {
-            ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Streak repaired 🔥')));
+            ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(L('Streak repaired 🔥'))));
           }
           if (mounted) setState(() {});
         },
@@ -304,9 +305,9 @@ class _DashboardScreenState extends State<DashboardScreen> {
     final suggestion = storage.suggestedLowerLimit;
     if (suggestion != null) {
       return _banner(
-        '7 days under $limit 🎉',
-        'Try a limit of $suggestion next week?',
-        'Make it $suggestion',
+        Lf('7 days under {0} 🎉', [limit]),
+        Lf('Try a limit of {0} next week?', [suggestion]),
+        Lf('Make it {0}', [suggestion]),
         () async {
           await storage.setDailyLimit(suggestion);
           if (mounted) setState(() {});
@@ -319,11 +320,11 @@ class _DashboardScreenState extends State<DashboardScreen> {
     }
     final since = storage.comebackSince;
     if (since != null && !_comebackDismissed) {
-      return _banner('Welcome back 👋', 'Good to see you again.', 'OK', () => setState(() => _comebackDismissed = true));
+      return _banner(L('Welcome back 👋'), L('Good to see you again.'), 'OK', () => setState(() => _comebackDismissed = true));
     }
     if (storage.isBestWeekSoFar) {
-      return _banner('Best week yet 🏆', 'Fewest reels since you started.', 'See',
-          () => Navigator.push(context, MaterialPageRoute(builder: (_) => const WrappedScreen())));
+      return _banner(L('Best week yet 🏆'), L('Fewest reels since you started.'), L('See'),
+          () => openWrapped(context));
     }
     return null;
   }

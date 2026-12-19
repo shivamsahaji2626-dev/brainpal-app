@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'widgets/ui_scale.dart';
 import 'package:flutter/services.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'config.dart';
@@ -60,12 +61,12 @@ class BrainPalApp extends StatelessWidget {
       valueListenable: LocalizationService.instance.currentLocale,
       builder: (context, lang, _) => MaterialApp(
         key: ValueKey<String>('app_$lang'),
-        title: 'BrainPal',
+        title: 'ReelBreak',
         debugShowCheckedModeBanner: false,
         theme: AppTheme.darkTheme,
         builder: (context, child) => Directionality(
           textDirection: lang == 'ar' ? TextDirection.rtl : TextDirection.ltr,
-          child: child ?? const SizedBox.shrink(),
+          child: UiScale(scale: kUiScale, child: child ?? const SizedBox.shrink()),
         ),
         home: const _AppStartupGate(),
       ),

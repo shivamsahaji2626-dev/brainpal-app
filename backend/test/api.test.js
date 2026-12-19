@@ -284,23 +284,23 @@ test('pro purchase check and push notifications', async () => {
     // config tells the app billing + push are on
     const cfg = (await call('GET', '/app/config')).body;
     assert.equal(cfg.billing_verified, true);
-    assert.deepEqual(cfg.pro_product_ids, ['brainpal_pro_monthly', 'brainpal_pro_yearly']);
+    assert.deepEqual(cfg.pro_product_ids, ['reelbreak_pro_monthly', 'reelbreak_pro_yearly']);
 
     // purchase checks
-    assert.equal((await call('POST', '/billing/verify', { body: { product_id: 'brainpal_pro_monthly', purchase_token: 'good-1234567' } })).status, 401);
+    assert.equal((await call('POST', '/billing/verify', { body: { product_id: 'reelbreak_pro_monthly', purchase_token: 'good-1234567' } })).status, 401);
     assert.equal(
       (await call('POST', '/billing/verify', { token: a.token, body: { product_id: 'other', purchase_token: 'good-1234567' } })).status,
       400
     );
     const bad = await call('POST', '/billing/verify', {
       token: a.token,
-      body: { product_id: 'brainpal_pro_monthly', purchase_token: 'refunded-1234567' },
+      body: { product_id: 'reelbreak_pro_monthly', purchase_token: 'refunded-1234567' },
     });
     assert.equal(bad.body.active, false);
     assert.equal(bad.body.pro_until, 0);
     const ok = await call('POST', '/billing/verify', {
       token: a.token,
-      body: { product_id: 'brainpal_pro_yearly', purchase_token: 'good-1234567' },
+      body: { product_id: 'reelbreak_pro_yearly', purchase_token: 'good-1234567' },
     });
     assert.equal(ok.status, 200);
     assert.equal(ok.body.active, true);
@@ -340,7 +340,7 @@ test('billing is refused politely when Google is not set up', async () => {
     const a = (await call('POST', '/auth/register', { body: { display_name: 'X', android_device_id: 'd' } })).body;
     const r = await call('POST', '/billing/verify', {
       token: a.token,
-      body: { product_id: 'brainpal_pro_monthly', purchase_token: 'good-1234567' },
+      body: { product_id: 'reelbreak_pro_monthly', purchase_token: 'good-1234567' },
     });
     assert.equal(r.status, 503);
     assert.equal((await call('GET', '/app/config')).body.billing_verified, false);
@@ -366,7 +366,7 @@ test('admin dashboard: password, overview, pro list, give pro, settings in /app/
     assert.equal((await admin('/admin', { pass: 'wrong' })).status, 401);
     const page = await admin('/admin');
     assert.equal(page.status, 200);
-    assert.match(await page.text(), /BrainPal Admin/);
+    assert.match(await page.text(), /ReelBreak Admin/);
 
     const a = (await call('POST', '/auth/register', { body: { display_name: 'Aman', android_device_id: 'd1' } })).body;
     await call('POST', '/auth/register', { body: { display_name: 'Riya', android_device_id: 'd2' } });
@@ -428,7 +428,7 @@ test('pay once pass adds 30 days once per purchase; trial offer is saved', async
     const day = 86400000;
     const r1 = await call('POST', '/billing/verify_pass', {
       token: a.token,
-      body: { product_id: 'brainpal_pro_pass', purchase_token: 'paid-1234567' },
+      body: { product_id: 'reelbreak_pro_pass', purchase_token: 'paid-1234567' },
     });
     assert.equal(r1.status, 200);
     assert.equal(r1.body.added, true);
@@ -436,29 +436,29 @@ test('pay once pass adds 30 days once per purchase; trial offer is saved', async
     // same purchase again: no extra days
     const r2 = await call('POST', '/billing/verify_pass', {
       token: a.token,
-      body: { product_id: 'brainpal_pro_pass', purchase_token: 'paid-1234567' },
+      body: { product_id: 'reelbreak_pro_pass', purchase_token: 'paid-1234567' },
     });
     assert.equal(r2.body.added, false);
     assert.equal(r2.body.pro_until, r1.body.pro_until);
     // a second pass stacks on top
     const r3 = await call('POST', '/billing/verify_pass', {
       token: a.token,
-      body: { product_id: 'brainpal_pro_pass', purchase_token: 'paid-7654321' },
+      body: { product_id: 'reelbreak_pro_pass', purchase_token: 'paid-7654321' },
     });
     assert.ok(Math.abs(r3.body.pro_until - (r1.body.pro_until + 30 * day)) < 60000);
     // not paid / wrong product
-    assert.equal((await call('POST', '/billing/verify_pass', { token: a.token, body: { product_id: 'brainpal_pro_pass', purchase_token: 'nope-1234567' } })).status, 402);
+    assert.equal((await call('POST', '/billing/verify_pass', { token: a.token, body: { product_id: 'reelbreak_pro_pass', purchase_token: 'nope-1234567' } })).status, 402);
     assert.equal((await call('POST', '/billing/verify_pass', { token: a.token, body: { product_id: 'x', purchase_token: 'paid-1234567' } })).status, 400);
 
     // trial purchase keeps its offer for the admin list
     await call('POST', '/billing/verify', {
       token: a.token,
-      body: { product_id: 'brainpal_pro_yearly', purchase_token: 'trial-1234567', offer: 'trial' },
+      body: { product_id: 'reelbreak_pro_yearly', purchase_token: 'trial-1234567', offer: 'trial' },
     });
     const base = `http://127.0.0.1:${server.address().port}`;
     const pro = await (await fetch(base + '/admin/api/pro', { headers: { authorization: 'Basic ' + Buffer.from('a:pw').toString('base64') } })).json();
-    assert.ok(pro.list.some((x) => x.offer === 'trial' && x.plan === 'brainpal_pro_yearly'));
-    assert.equal(pro.list.filter((x) => x.plan === 'brainpal_pro_pass').length, 2);
+    assert.ok(pro.list.some((x) => x.offer === 'trial' && x.plan === 'reelbreak_pro_yearly'));
+    assert.equal(pro.list.filter((x) => x.plan === 'reelbreak_pro_pass').length, 2);
   } finally {
     server.close();
   }
@@ -469,7 +469,7 @@ test('play integrity: log by default, block copies not from Play when the admin 
   const fakeGoogle = {
     configured: true,
     pushConfigured: false,
-    packageName: 'com.brainpal.app.brainpal',
+    packageName: 'com.lhkmedia.reelbreak',
     decodeIntegrity: async () => payload,
     sendPush: async () => 'sent',
   };
@@ -485,7 +485,7 @@ test('play integrity: log by default, block copies not from Play when the admin 
     const a = (await call('POST', '/auth/register', { body: { display_name: 'Aman', android_device_id: 'd1' } })).body;
     const nonce = 'abcdefghijklmnopqrstuvwx';
     const make = (app, lic) => ({
-      requestDetails: { nonce, requestPackageName: 'com.brainpal.app.brainpal', timestampMillis: String(Date.now()) },
+      requestDetails: { nonce, requestPackageName: 'com.lhkmedia.reelbreak', timestampMillis: String(Date.now()) },
       appIntegrity: { appRecognitionVerdict: app },
       deviceIntegrity: { deviceRecognitionVerdict: ['MEETS_DEVICE_INTEGRITY'] },
       accountDetails: { appLicensingVerdict: lic },
@@ -585,7 +585,16 @@ test('razorpay upi: plans in config, qr + link, status poll, webhook, google rep
     const ok = await fetch(base + '/admin/api/settings', { method: 'POST', headers: { ...admin, 'content-type': 'application/json' },
       body: JSON.stringify({ upi_payments: 'choice', rzp_price_year: '999', rzp_price_pass: '149' }) });
     assert.equal(ok.status, 200);
+    // Master "Payments" switch is still Off -> no UPI, and the app is told payments are off
     cfg = (await call('GET', '/app/config')).body;
+    assert.equal(cfg.upi.enabled, false);
+    assert.equal(cfg.settings.payments, 'off');
+    assert.equal(cfg.settings.pro_when_payments_off, 'free');
+    const on = await fetch(base + '/admin/api/settings', { method: 'POST', headers: { ...admin, 'content-type': 'application/json' },
+      body: JSON.stringify({ payments: 'on' }) });
+    assert.equal(on.status, 200);
+    cfg = (await call('GET', '/app/config')).body;
+    assert.equal(cfg.settings.payments, 'on');
     assert.equal(cfg.upi.enabled, true);
     assert.deepEqual(cfg.upi.plans.map((p) => p.id), ['year', 'pass']);
 

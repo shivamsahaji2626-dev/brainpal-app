@@ -13,6 +13,13 @@ import '../widgets/login_sheet.dart';
 import 'feedback_screen.dart';
 import 'paywall_screen.dart';
 import 'daily_limit_screen.dart';
+import 'welcome_screen.dart';
+import 'challenge_screen.dart';
+import 'special_offer_screen.dart';
+import '../config.dart';
+import '../services/billing_service.dart';
+import '../services/auto_tr.dart';
+import '../services/remote_settings.dart';
 
 /// Profile page (opened from the avatar): who you are + all settings as simple rows.
 class SettingsScreen extends StatefulWidget {
@@ -82,7 +89,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                           _open(const AccountScreen());
                         }
                       },
-                      child: Text(canOfferGoogleLogin ? t('login_or_create') : t('sign_in_backup'),
+                      child: Text(t('login_or_create'),
                           style: GoogleFonts.inter(fontSize: 15, color: AppTheme.primaryPeach)),
                     )
                   : Padding(
@@ -124,48 +131,34 @@ class _SettingsScreenState extends State<SettingsScreen> {
             ),
             const SizedBox(height: 16),
 
+            // Same rows as the real BrainPal app's Settings, in the same order.
             _group([
-              _row(Icons.timer_rounded, t('daily_limit'), onTap: _limitSheet,
-                  trailing: '${storage.dailyLimit.value}'),
               _row(Icons.group_rounded, t('friends'), onTap: _openBattle),
             ]),
             _group([
-              _row(Icons.apps_rounded, t('apps_to_count'), onTap: _appsSheet),
-              _row(Icons.tips_and_updates_rounded, t('nudges_roasts'), onTap: _nudgesSheet),
-              _row(Icons.notifications_rounded, t('notifications'), onTap: _notificationsSheet),
-            ]),
-            _group([
-              _row(Icons.feedback_rounded, t('send_feedback'), onTap: () => _open(const FeedbackScreen())),
+              _row(Icons.timer_rounded, t('daily_limit'),
+                  onTap: _limitSheet, trailing: '${storage.dailyLimit.value}'),
+              _row(Icons.bubble_chart_rounded, t('counter_size'), onTap: _counterSize, trailing: _sizeLabel(storage.pillSize.value)),
               _row(Icons.translate_rounded, t('language'),
                   onTap: _pickLanguage,
                   trailing: LocalizationService.supportedLanguages[loc.currentLocale.value] ?? 'English'),
-              _row(Icons.star_rounded, t('rate_us'), onTap: () => NativeBridgeService.instance.openPlayStore()),
+              _switchRow(Icons.notifications_rounded, t('set_event_notifications'), storage.eventNotifications,
+                  (v) => storage.setEventNotifications(v)),
+              _pauseRow(),
             ]),
             _group([
-              _row(Icons.cloud_rounded, t('account_backup'), onTap: () => _open(const AccountScreen())),
-              _row(Icons.save_alt_rounded, t('backup_to_file'), onTap: _saveBackupFile),
-              _row(Icons.file_open_rounded, t('restore_from_file'), onTap: _restoreBackupFile),
+              _row(Icons.feedback_rounded, t('send_feedback'), onTap: () => _open(const FeedbackScreen())),
+              _row(Icons.star_rounded, t('set_rate_playstore'), onTap: () => NativeBridgeService.instance.openPlayStore()),
               _row(Icons.info_rounded, t('legal'), onTap: _legal),
-              _row(Icons.system_update_rounded, t('check_updates'), onTap: _checkUpdate),
-            ]),
-            _group([
-              _row(Icons.bubble_chart_rounded, t('counter_size'), onTap: _counterSize, trailing: _sizeLabel(storage.pillSize.value)),
-              _row(Icons.visibility_off_rounded, t('hide_counter'), onTap: _hideCounter),
-              _row(Icons.wb_twilight_rounded, t('day_starts_at'), onTap: _dayStart,
-                  trailing: _hourLabel(storage.dayStartHour.value)),
-              _switchRow(Icons.picture_in_picture_alt_rounded, t('floating_counter'), storage.isOverlayActive,
-                  (v) => storage.toggleOverlay(v)),
-              _switchRow(Icons.backup_rounded, t('backup_counter'), storage.fallbackEnabled, storage.setFallbackEnabled),
             ]),
             _group([
               if (backend.isRegistered) _row(Icons.logout_rounded, t('logout'), onTap: _logout),
-              _row(Icons.delete_outline_rounded, t('uninstall'),
-                  onTap: () => _open(const FeedbackScreen(initialKind: 'uninstall'))),
+              _row(Icons.delete_outline_rounded, t('set_delete_data'), onTap: _deleteData),
             ]),
             const SizedBox(height: 16),
             Center(
               child: Text(
-                _version.isEmpty ? 'BrainPal' : '${t('version')} $_version',
+                _version.isEmpty ? 'ReelBreak' : '${t('version')} $_version',
                 style: GoogleFonts.inter(fontSize: 16, color: AppTheme.textGrey),
               ),
             ),
@@ -177,12 +170,23 @@ class _SettingsScreenState extends State<SettingsScreen> {
 
   Widget _proCard() {
     return AnimatedBuilder(
-      animation: Listenable.merge([storage.hasProSubscription, storage.proUntil]),
+      animation: Listenable.merge(
+          [storage.hasProSubscription, storage.proUntil, storage.freePro, RemoteSettings.instance.paymentsOn]),
       builder: (context, _) {
-        final pro = storage.isPro;
-        return GestureDetector(
+        // Payments switched off in the admin dashboard: no "Subscribe to Pro" / offer here.
+        // People who really bought Pro still see "Manage your subscription".
+        final paymentsOn = RemoteSettings.instance.paymentsOn.value;
+        if (!paymentsOn && !storage.boughtPro) return const SizedBox.shrink();
+        final pro = storage.boughtPro || (paymentsOn && storage.isPro);
+        final pct = (pro || !paymentsOn) ? 0 : BillingService.instance.percentOff(kProYearlyId);
+        final card = GestureDetector(
           onTap: () async {
-            await openPaywall(context);
+            if (pro) {
+              await NativeBridgeService.instance.openManageSubscription(
+                  BillingService.instance.product(kProYearlyId) != null ? kProYearlyId : '');
+            } else {
+              await openPaywall(context);
+            }
             if (mounted) setState(() {});
           },
           child: Container(
@@ -208,9 +212,9 @@ class _SettingsScreenState extends State<SettingsScreen> {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Text(pro ? t('pro_is_on') : t('pro_subscribe'),
+                      Text(pro ? t('set_manage_sub') : t('set_subscribe_pro'),
                           style: GoogleFonts.inter(fontSize: 18, fontWeight: FontWeight.w800, color: Colors.white)),
-                      Text(t('pro_sub'), style: GoogleFonts.inter(fontSize: 14, color: Colors.white.withValues(alpha: 0.85))),
+                      Text(t('set_pro_desc'), style: GoogleFonts.inter(fontSize: 14, color: Colors.white.withValues(alpha: 0.85))),
                     ],
                   ),
                 ),
@@ -219,8 +223,70 @@ class _SettingsScreenState extends State<SettingsScreen> {
             ),
           ),
         );
+        if (pct <= 0) return card;
+        // "Claim 40% Off" under the card (real Play discount offer, free users only)
+        return Column(
+          children: [
+            card,
+            const SizedBox(height: 10),
+            OutlineWideButton(
+              label: tf('set_claim_off', {'n': pct}),
+              icon: Icons.local_offer_rounded,
+              onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const SpecialOfferScreen())),
+            ),
+          ],
+        );
       },
     );
+  }
+
+  /// "Pause Brainpal blocking: On/Off" — on = locks stop until it is turned off.
+  /// Strict lock does not allow it (asks the challenge first while reels are locked).
+  Widget _pauseRow() {
+    return ValueListenableBuilder<int>(
+      valueListenable: storage.blockingPausedUntil,
+      builder: (context, until, _) {
+        final paused = until > DateTime.now().millisecondsSinceEpoch;
+        final n = ValueNotifier<bool>(paused);
+        return _switchRow(Icons.pause_circle_rounded, paused ? t('set_pause_on') : t('set_pause_off'), n, (v) async {
+          if (v) {
+            if (storage.strictMode.value) {
+              ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(t('set_pause_strict'))));
+              return;
+            }
+            if (!await confirmTurnOffWhileLocked(context)) return;
+            await storage.pauseBlocking(DateTime.now().add(const Duration(days: 3650)));
+          } else {
+            await storage.pauseBlocking(null);
+          }
+        });
+      },
+    );
+  }
+
+  /// "Delete all data?" — server + this phone, then back to the start.
+  Future<void> _deleteData() async {
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        backgroundColor: AppTheme.card,
+        title: Text(t('set_delete_title'), style: GoogleFonts.outfit(color: AppTheme.textWhite, fontWeight: FontWeight.w800)),
+        content: Text(t('set_delete_msg'), style: GoogleFonts.inter(color: AppTheme.textGrey)),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(ctx, false), child: Text(t('set_cancel'))),
+          TextButton(
+              onPressed: () => Navigator.pop(ctx, true),
+              child: Text(t('set_delete_yes'), style: const TextStyle(color: AppTheme.accentRed))),
+        ],
+      ),
+    );
+    if (ok != true) return;
+    try {
+      await backend.deleteAccount();
+    } catch (_) {}
+    await storage.wipeAll();
+    if (!mounted) return;
+    Navigator.pushAndRemoveUntil(context, MaterialPageRoute(builder: (_) => const WelcomeScreen()), (route) => false);
   }
 
   // ── Row building blocks ────────────────────────────────────────────────────
@@ -405,7 +471,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
         final apps = storage.trackedApps.value;
         return Column(
           children: kTrackedApps
-              .map((a) => _sheetSwitch(a.label, 'Count and lock', apps[a.key] ?? true, (v) async {
+              .map((a) => _sheetSwitch(a.label, L('Count and lock'), apps[a.key] ?? true, (v) async {
                     if (!v && !await _confirmOff()) return;
                     await storage.setAppTracked(a.key, v);
                   }))
@@ -416,9 +482,9 @@ class _SettingsScreenState extends State<SettingsScreen> {
   Future<void> _nudgesSheet() => _sheet(t('nudges_roasts'), () {
         return Column(
           children: [
-            _sheetSwitch('Nudges while scrolling', 'Milestones, late night, "back already?"', storage.nudgesEnabled.value,
+            _sheetSwitch(L('Nudges while scrolling'), L('Milestones, late night, "back already?"'), storage.nudgesEnabled.value,
                 storage.setNudgesEnabled),
-            _sheetSwitch('Roast every 50 reels', 'A funny roast in your language', storage.roastsEnabled.value,
+            _sheetSwitch(L('Roast every 50 reels'), L('A funny roast in your language'), storage.roastsEnabled.value,
                 storage.setRoastsEnabled),
           ],
         );
@@ -427,9 +493,9 @@ class _SettingsScreenState extends State<SettingsScreen> {
   Future<void> _notificationsSheet() => _sheet(t('notifications'), () {
         return Column(
           children: [
-            _sheetSwitch('Limit alerts', '"5 reels left" and "limit reached"', storage.limitNotifications.value,
+            _sheetSwitch(L('Limit alerts'), L('"5 reels left" and "limit reached"'), storage.limitNotifications.value,
                 storage.setLimitNotifications),
-            _sheetSwitch('Daily updates', 'Morning summary, streak reminder, battle results',
+            _sheetSwitch(L('Daily updates'), L('Morning summary, streak reminder, battle results'),
                 storage.eventNotifications.value, storage.setEventNotifications),
           ],
         );
@@ -441,7 +507,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
     if (lock['locked'] != true) return true;
     if (storage.strictMode.value) {
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Strict lock is on. Wait for the timer.')));
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(L('Strict lock is on. Wait for the timer.'))));
       }
       return false;
     }
@@ -449,11 +515,11 @@ class _SettingsScreenState extends State<SettingsScreen> {
       context: context,
       builder: (context) => AlertDialog(
         backgroundColor: AppTheme.card,
-        title: Text('Reels are locked', style: GoogleFonts.outfit(color: AppTheme.textWhite, fontWeight: FontWeight.w800)),
-        content: Text('Turn this off anyway?', style: GoogleFonts.inter(color: AppTheme.textGrey)),
+        title: Text(L('Reels are locked'), style: GoogleFonts.outfit(color: AppTheme.textWhite, fontWeight: FontWeight.w800)),
+        content: Text(L('Turn this off anyway?'), style: GoogleFonts.inter(color: AppTheme.textGrey)),
         actions: [
-          TextButton(onPressed: () => Navigator.pop(context, false), child: const Text('Keep it')),
-          TextButton(onPressed: () => Navigator.pop(context, true), child: const Text('Turn off')),
+          TextButton(onPressed: () => Navigator.pop(context, false), child: Text(L('Keep it'))),
+          TextButton(onPressed: () => Navigator.pop(context, true), child: Text(L('Turn off'))),
         ],
       ),
     );
@@ -475,12 +541,12 @@ class _SettingsScreenState extends State<SettingsScreen> {
 
   Future<void> _saveBackupFile() async {
     final data = {
-      'app': 'BrainPal',
+      'app': 'ReelBreak',
       'version': 1,
       'saved_at': DateTime.now().toIso8601String(),
       'data': storage.exportBackup(),
     };
-    final name = 'brainpal-backup-${storage.formatDate(DateTime.now())}.json';
+    final name = 'reelbreak-backup-${storage.formatDate(DateTime.now())}.json';
     final ok = await NativeBridgeService.instance.saveBackupFile(jsonEncode(data), name);
     if (mounted && ok) {
       ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(t('backup_saved'))));
@@ -493,7 +559,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
     Map<String, dynamic>? data;
     try {
       final j = jsonDecode(text);
-      if (j is Map<String, dynamic> && j['app'] == 'BrainPal' && j['data'] is Map<String, dynamic>) {
+      if (j is Map<String, dynamic> && (j['app'] == 'ReelBreak' || j['app'] == 'BrainPal') && j['data'] is Map<String, dynamic>) {
         data = j['data'] as Map<String, dynamic>;
       }
     } catch (_) {}
@@ -535,10 +601,10 @@ class _SettingsScreenState extends State<SettingsScreen> {
   }
 
   Future<void> _hideCounter() async {
-    final d = await showChoiceSheet<Duration>(context, 'Hide counter for', [
-      ('1 hour', const Duration(hours: 1)),
-      ('1 day', const Duration(days: 1)),
-      ('Show it again now', Duration.zero),
+    final d = await showChoiceSheet<Duration>(context, L('Hide counter for'), [
+      (L('1 hour'), const Duration(hours: 1)),
+      (L('1 day'), const Duration(days: 1)),
+      (L('Show it again now'), Duration.zero),
     ]);
     if (d == null || !mounted) return;
     if (d == Duration.zero) {
@@ -548,7 +614,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
     }
     if (!mounted) return;
     ScaffoldMessenger.of(context).showSnackBar(SnackBar(
-      content: Text(d == Duration.zero ? 'Counter is back' : 'Counter hidden. Counting continues.'),
+      content: Text(d == Duration.zero ? L('Counter is back') : L('Counter hidden. Counting continues.')),
     ));
   }
 
@@ -569,10 +635,9 @@ class _SettingsScreenState extends State<SettingsScreen> {
       context: context,
       builder: (context) => AlertDialog(
         backgroundColor: AppTheme.card,
-        title: Text('Privacy', style: GoogleFonts.outfit(color: AppTheme.textWhite, fontWeight: FontWeight.w800)),
+        title: Text(L('Privacy'), style: GoogleFonts.outfit(color: AppTheme.textWhite, fontWeight: FontWeight.w800)),
         content: Text(
-          'BrainPal counts reels on your phone. We never read your messages or see what you watch. '
-          'Only your daily reel count is shared with friends you battle.',
+          L('ReelBreak counts reels on your phone. We never read your messages or see what you watch. Only your daily reel count is shared with friends you battle.'),
           style: GoogleFonts.inter(color: AppTheme.textGrey, height: 1.4),
         ),
         actions: [TextButton(onPressed: () => Navigator.pop(context), child: const Text('OK'))],
@@ -585,12 +650,10 @@ class _SettingsScreenState extends State<SettingsScreen> {
       context: context,
       builder: (context) => AlertDialog(
         backgroundColor: AppTheme.card,
-        title: Text('Logout?', style: GoogleFonts.outfit(color: AppTheme.textWhite, fontWeight: FontWeight.w800)),
-        content: Text('Your reels stay on this phone. Battles pause until you log in again.',
-            style: GoogleFonts.inter(color: AppTheme.textGrey)),
+        title: Text(t('set_logout_q'), style: GoogleFonts.outfit(color: AppTheme.textWhite, fontWeight: FontWeight.w800)),
         actions: [
-          TextButton(onPressed: () => Navigator.pop(context, false), child: const Text('Cancel')),
-          TextButton(onPressed: () => Navigator.pop(context, true), child: const Text('Logout')),
+          TextButton(onPressed: () => Navigator.pop(context, false), child: Text(t('set_cancel'))),
+          TextButton(onPressed: () => Navigator.pop(context, true), child: Text(t('set_logout_yes'))),
         ],
       ),
     );
@@ -609,19 +672,19 @@ class _SettingsScreenState extends State<SettingsScreen> {
         context: context,
         builder: (context) => AlertDialog(
           backgroundColor: AppTheme.card,
-          title: const Text('Update available', style: TextStyle(color: Colors.white)),
-          content: Text(cfg?['update_message'] as String? ?? 'A new version is ready.',
+          title: Text(L('Update available'), style: TextStyle(color: Colors.white)),
+          content: Text(cfg?['update_message'] as String? ?? L('A new version is ready.'),
               style: const TextStyle(color: AppTheme.textGrey)),
           actions: [
-            TextButton(onPressed: () => Navigator.pop(context, false), child: const Text('Later')),
-            TextButton(onPressed: () => Navigator.pop(context, true), child: const Text('Update')),
+            TextButton(onPressed: () => Navigator.pop(context, false), child: Text(L('Later'))),
+            TextButton(onPressed: () => Navigator.pop(context, true), child: Text(L('Update'))),
           ],
         ),
       );
       if (go == true) await NativeBridgeService.instance.openPlayStore();
     } else {
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('You have the latest version${name.isEmpty ? '' : ' ($name)'}.')),
+        SnackBar(content: Text(Lf('You have the latest version{0}.', [name.isEmpty ? '' : ' ($name)']))),
       );
     }
   }

@@ -9,6 +9,7 @@ import '../widgets/share_cards.dart';
 import 'dart:ui' show ImageFilter;
 import '../services/remote_settings.dart';
 import 'paywall_screen.dart';
+import '../services/auto_tr.dart';
 
 class AnalyticsScreen extends StatefulWidget {
   const AnalyticsScreen({super.key});
@@ -33,8 +34,8 @@ class _AnalyticsScreenState extends State<AnalyticsScreen> {
       if (_dailyOffset == -1) return t('yesterday');
       return DateFormat('EEE, d MMM').format(_selectedDate);
     } else {
-      if (_weeklyOffset == 0) return 'This Week';
-      if (_weeklyOffset == -1) return 'Last Week';
+      if (_weeklyOffset == 0) return L('This Week');
+      if (_weeklyOffset == -1) return L('Last Week');
       final monday = _selectedWeekAnchor.subtract(Duration(days: _selectedWeekAnchor.weekday - 1));
       final sunday = monday.add(const Duration(days: 6));
       return '${DateFormat('d MMM').format(monday)} - ${DateFormat('d MMM').format(sunday)}';
@@ -184,7 +185,7 @@ class _AnalyticsScreenState extends State<AnalyticsScreen> {
                   // ── Share my bill (instead of a Pro banner) ──
                   GestureDetector(
                     onTap: () => showShareCardDialog(context, const ReelReceiptCard(),
-                        text: 'My reels bill today. Beat it, I dare you. 🧠'),
+                        text: L('My reels bill today. Beat it, I dare you. 🧠')),
                     child: Container(
                       width: double.infinity,
                       padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 16),
@@ -240,7 +241,7 @@ class _AnalyticsScreenState extends State<AnalyticsScreen> {
 
                   // ── Weekly wrap ──
                   AppCard(
-                    onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const WrappedScreen())),
+                    onTap: () => openWrapped(context),
                     padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 20),
                     child: Row(
                       children: [
@@ -293,7 +294,7 @@ class _AnalyticsScreenState extends State<AnalyticsScreen> {
               children: [
                 Text(_appNames[s.app] ?? s.app,
                     style: GoogleFonts.inter(fontSize: 15, fontWeight: FontWeight.w700, color: AppTheme.textWhite)),
-                Text('${_hm(s.start)} – ${_hm(s.end)} · ${mins < 1 ? '<1' : mins} min',
+                Text(Lf('{0} – {1} · {2} min', [_hm(s.start), _hm(s.end), mins < 1 ? '<1' : mins]),
                     style: GoogleFonts.inter(fontSize: 13, color: AppTheme.textGrey)),
               ],
             ),
@@ -733,7 +734,7 @@ class _AnalyticsScreenState extends State<AnalyticsScreen> {
     }
     final yMid = yMax ~/ 2;
 
-    const days = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
+    final days = [L('Mon'), L('Tue'), L('Wed'), L('Thu'), L('Fri'), L('Sat'), L('Sun')];
     final currentDayIndex = storage.dayNow().weekday - 1; // 0..6
     final isCurrentWeek = _weeklyOffset == 0;
 

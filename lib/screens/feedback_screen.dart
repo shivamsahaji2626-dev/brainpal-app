@@ -4,6 +4,7 @@ import '../config.dart';
 import '../theme/app_theme.dart';
 import '../services/backend_service.dart';
 import '../services/native_bridge_service.dart';
+import '../services/auto_tr.dart';
 
 /// "Hey, how can we help you?" — report an issue, share an idea, appreciate the team,
 /// or tell us why you're uninstalling.
@@ -40,7 +41,7 @@ class _FeedbackScreenState extends State<FeedbackScreen> {
   Future<void> _submit() async {
     final message = _text.text.trim();
     if (message.isEmpty) {
-      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Describe it in a few words.')));
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(L('Describe it in a few words.'))));
       return;
     }
     setState(() => _busy = true);
@@ -52,7 +53,7 @@ class _FeedbackScreenState extends State<FeedbackScreen> {
     if (!sent) {
       // No server: share by email / any app
       sent = await BackendService.instance.shareText(
-          'BrainPal feedback ($_kind${_category.isEmpty ? '' : ' · $_category'}) for $kSupportEmail:\n\n$message');
+          'ReelBreak feedback ($_kind${_category.isEmpty ? '' : ' · $_category'}) for $kSupportEmail:\n\n$message');
     }
     if (!mounted) return;
     setState(() => _busy = false);
@@ -62,7 +63,7 @@ class _FeedbackScreenState extends State<FeedbackScreen> {
       return;
     }
     ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(content: Text(sent ? 'Thanks! We read every message 💛' : 'Could not send. Try again.')),
+      SnackBar(content: Text(sent ? L('Thanks! We read every message 💛') : L('Could not send. Try again.'))),
     );
     if (sent) Navigator.pop(context);
   }
@@ -75,13 +76,13 @@ class _FeedbackScreenState extends State<FeedbackScreen> {
       appBar: AppBar(
         backgroundColor: AppTheme.background,
         elevation: 0,
-        title: Text(uninstall ? 'Before you go' : 'Help & feedback',
+        title: Text(uninstall ? L('Before you go') : L('Help & feedback'),
             style: GoogleFonts.outfit(fontWeight: FontWeight.w800, color: AppTheme.textWhite)),
       ),
       body: ListView(
         padding: const EdgeInsets.all(20),
         children: [
-          Text(uninstall ? 'Can you please share why you\'re uninstalling?' : 'Hey,\nHow can we help you?',
+          Text(uninstall ? L('Can you please share why you\'re uninstalling?') : L('Hey,\nHow can we help you?'),
               style: GoogleFonts.outfit(fontSize: 26, fontWeight: FontWeight.w800, color: Colors.white)),
           const SizedBox(height: 16),
           if (!uninstall)
@@ -89,21 +90,21 @@ class _FeedbackScreenState extends State<FeedbackScreen> {
               spacing: 8,
               runSpacing: 8,
               children: [
-                _kindChip('issue', '🐞 Report an issue'),
-                _kindChip('idea', '💡 Share an idea'),
-                _kindChip('review', '💛 Appreciate the team'),
+                _kindChip('issue', L('🐞 Report an issue')),
+                _kindChip('idea', L('💡 Share an idea')),
+                _kindChip('review', L('💛 Appreciate the team')),
               ],
             ),
           if (_kind == 'issue') ...[
             const SizedBox(height: 16),
-            Text('What issue are you facing?', style: GoogleFonts.inter(color: AppTheme.textGrey)),
+            Text(L('What issue are you facing?'), style: GoogleFonts.inter(color: AppTheme.textGrey)),
             const SizedBox(height: 8),
             Wrap(
               spacing: 8,
               runSpacing: 8,
               children: _issueTypes
                   .map((t) => ChoiceChip(
-                        label: Text(t),
+                        label: Text(L(t)),
                         selected: _category == t,
                         onSelected: (_) => setState(() => _category = t),
                       ))
@@ -117,7 +118,7 @@ class _FeedbackScreenState extends State<FeedbackScreen> {
             maxLines: 6,
             style: const TextStyle(color: Colors.white),
             decoration: InputDecoration(
-              hintText: uninstall ? 'I am uninstalling the app because…' : 'Describe it…',
+              hintText: uninstall ? L('I am uninstalling the app because…') : L('Describe it…'),
               hintStyle: const TextStyle(color: AppTheme.textSubtle),
               filled: true,
               fillColor: AppTheme.surface,
@@ -133,7 +134,7 @@ class _FeedbackScreenState extends State<FeedbackScreen> {
               padding: const EdgeInsets.symmetric(vertical: 16),
               shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(28)),
             ),
-            child: Text(uninstall ? 'Submit & Uninstall' : (_kind == 'idea' ? 'Submit idea' : 'Submit'),
+            child: Text(uninstall ? L('Submit & Uninstall') : (_kind == 'idea' ? L('Submit idea') : L('Submit')),
                 style: GoogleFonts.inter(fontWeight: FontWeight.w800)),
           ),
           if (uninstall)
@@ -141,14 +142,14 @@ class _FeedbackScreenState extends State<FeedbackScreen> {
               onPressed: () async {
                 await NativeBridgeService.instance.openUninstall();
               },
-              child: const Text('Uninstall'),
+              child: Text(L('Uninstall')),
             ),
           if (!uninstall) ...[
             const SizedBox(height: 20),
             OutlinedButton.icon(
               onPressed: () => NativeBridgeService.instance.openPlayStore(),
               icon: const Icon(Icons.star_rounded),
-              label: const Text('Leave us a review'),
+              label: Text(L('Leave us a review')),
             ),
           ],
         ],

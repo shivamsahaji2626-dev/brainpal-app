@@ -3,6 +3,7 @@ import 'dart:math' as math;
 import 'package:flutter/foundation.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'native_bridge_service.dart';
+import 'auto_tr.dart';
 
 /// Apps BrainPal can count. Keys must match BrainPalStore.kt on the native side.
 class TrackedApp {
@@ -160,6 +161,7 @@ class StorageService {
     isOverlayActive.value = _prefs?.getBool('overlay_enabled') ?? _prefs?.getBool('overlay_active') ?? true;
     isBlockerActive.value = _prefs?.getBool('blocker_active') ?? true;
     hasProSubscription.value = _prefs?.getBool('has_pro_subscription') ?? false;
+    freePro.value = _prefs?.getBool('free_pro') ?? false;
 
     cooldownEnabled.value = _prefs?.getBool('cooldown_enabled') ?? false;
     reelsPerUnlock.value = _prefs?.getInt('reels_per_unlock') ?? 10;
@@ -541,8 +543,13 @@ class StorageService {
 
   /// Lowering the limit works right away. Raising it starts TOMORROW
   /// (so it can't be used to escape today's lock), like BrainPal.
+  /// A bigger limit waits until tomorrow ONLY when today's limit is already reached
+  /// (so it can't be used to escape today's lock). Otherwise any change works right away.
+  bool limitChangeWaitsForTomorrow(int limit) =>
+      isOnboardingCompleted && limit > dailyLimit.value && todayReelsCount.value >= dailyLimit.value;
+
   Future<void> setDailyLimit(int limit, {bool applyNow = false}) async {
-    if (!applyNow && limit > dailyLimit.value && isOnboardingCompleted) {
+    if (!applyNow && limitChangeWaitsForTomorrow(limit)) {
       final tomorrow = formatDate(dayNow().add(const Duration(days: 1)));
       pendingLimit.value = limit;
       await _prefs?.setInt('pending_limit', limit);
@@ -625,8 +632,15 @@ class StorageService {
     await _settingsChanged();
   }
 
-  /// Pro is on: a store subscription, or Pro days (Give & Get / verified purchase).
-  bool get isPro => hasProSubscription.value || proUntil.value > DateTime.now().millisecondsSinceEpoch;
+  /// Pro is on: a store subscription, Pro days (Give & Get / verified purchase), or the admin
+  /// switched payments Off with "Pro features free for everyone".
+  bool get isPro => boughtPro || freePro.value;
+
+  /// Really bought / earned Pro (not the free Pro of "payments off").
+  bool get boughtPro => hasProSubscription.value || proUntil.value > DateTime.now().millisecondsSinceEpoch;
+
+  /// Set from the admin dashboard (RemoteSettings): payments Off + Pro features free.
+  final ValueNotifier<bool> freePro = ValueNotifier<bool>(false);
 
   Future<void> setProUntil(int ms) async {
     proUntil.value = ms;
@@ -920,19 +934,19 @@ class StorageService {
     String line;
     String emoji;
     if (total < 70) {
-      (name, line, emoji) = ('Light Touch', 'You barely scrolled this week. Your brain is grateful.', '🪶');
+      (name, line, emoji) = (L('Light Touch'), L('You barely scrolled this week. Your brain is grateful.'), '🪶');
     } else if (total > 0 && night / total > 0.35) {
-      (name, line, emoji) = ('Night Owl', 'Most of your reels came after 10 pm. Sleep is calling.', '🦉');
+      (name, line, emoji) = (L('Night Owl'), L('Most of your reels came after 10 pm. Sleep is calling.'), '🦉');
     } else if (total > 0 && morning / total > 0.25) {
-      (name, line, emoji) = ('Early Bird', 'You start the day with reels. Try a walk first.', '🐦');
+      (name, line, emoji) = (L('Early Bird'), L('You start the day with reels. Try a walk first.'), '🐦');
     } else if (avgSession > 15 * 60) {
-      (name, line, emoji) = ('Deep Diver', 'Once you start, you go deep. Long sessions every time.', '🤿');
+      (name, line, emoji) = (L('Deep Diver'), L('Once you start, you go deep. Long sessions every time.'), '🤿');
     } else if (sessionsPerDay >= 8) {
-      (name, line, emoji) = ('Boomerang', 'You keep coming back. Many short visits a day.', '🪃');
+      (name, line, emoji) = (L('Boomerang'), L('You keep coming back. Many short visits a day.'), '🪃');
     } else if (apps.length >= 3) {
-      (name, line, emoji) = ('Feed Hopper', 'Reels, Shorts, Spotlight… you hop between feeds.', '🐇');
+      (name, line, emoji) = (L('Feed Hopper'), L('Reels, Shorts, Spotlight… you hop between feeds.'), '🐇');
     } else {
-      (name, line, emoji) = ('Snacker', 'Quick bites of reels through the day.', '🍿');
+      (name, line, emoji) = (L('Snacker'), L('Quick bites of reels through the day.'), '🍿');
     }
 
     return WrappedData(
@@ -961,7 +975,7 @@ class StorageService {
       r'has_pro_subscription|pro_until|reels_count_today|today_reels|last_reel_date|reels_seconds_today|'
       r'autostart_granted|fallback_active|upi_config_v1|locks_need_pro|counting_stopped_notified_ms|'
       r'battle_board_|cooldown_until|manual_lock_until|blocking_paused_until|pill_hidden_until|bonus_|'
-      r'last_app_open_ms|found_via_sent|once_|checkout_remind_at_ms)');
+      r'last_app_open_ms|found_via_sent|once_|checkout_remind_at_ms|free_pro|payments_on)');
 
   /// Count-like keys: on restore keep the BIGGER number (phone vs backup).
   static final RegExp _maxKey = RegExp(r'^(reels_daily_|reels_app_|reels_hour_|reels_seconds_|best_streak)');

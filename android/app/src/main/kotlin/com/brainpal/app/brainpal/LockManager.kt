@@ -83,9 +83,22 @@ object LockManager {
         return isInWindow(minuteOfDay(now), start, end)
     }
 
+    /** Pro = bought (subscription, pass, UPI) or given by the admin. */
+    fun isPro(context: Context): Boolean {
+        val p = BrainPalStore.prefs(context)
+        return BrainPalStore.getBool(p, "flutter.has_pro_subscription", false) ||
+            BrainPalStore.getLong(p, "flutter.pro_until", 0L) > System.currentTimeMillis() ||
+            // Admin switched payments Off with "Pro features free for everyone"
+            BrainPalStore.getBool(p, "flutter.free_pro", false)
+    }
+
     fun currentState(context: Context, todayCount: Int = BrainPalStore.todayCount(context)): LockState {
         val p = BrainPalStore.prefs(context)
         val now = System.currentTimeMillis()
+
+        // All locks (limit, night, schedules, cooldown, quick lock) are Pro only.
+        // Free users: reels are counted, nothing is locked.
+        if (!isPro(context)) return UNLOCKED
 
         // "Turn off blocking for a while" (not available in strict mode)
         val pausedUntil = BrainPalStore.getLong(p, "flutter.blocking_paused_until", 0L)

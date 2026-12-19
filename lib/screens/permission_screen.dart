@@ -5,6 +5,7 @@ import '../theme/app_theme.dart';
 import '../services/native_bridge_service.dart';
 import '../services/storage_service.dart';
 import 'open_instagram_screen.dart';
+import '../services/auto_tr.dart';
 
 class PermissionScreen extends StatefulWidget {
   const PermissionScreen({super.key});
@@ -28,74 +29,74 @@ class _PermissionScreenState extends State<PermissionScreen> with WidgetsBinding
   final List<Map<String, dynamic>> _permissions = [
     {
       'id': 'overlay',
-      'title': 'Display over other apps',
+      'title': L('Display over other apps'),
       'subtitle': null,
       'icon': Icons.layers_rounded,
-      'stepBadge': 'Step 1',
-      'settingTitle': 'Display over other apps',
-      'step1': 'Find "BrainPal" in the apps list',
-      'step2': 'Tap on "BrainPal"',
-      'step3': 'Turn the toggle switch ON ("Allow display over other apps")',
+      'stepBadge': L('Step 1'),
+      'settingTitle': L('Display over other apps'),
+      'step1': L('Find "ReelBreak" in the apps list'),
+      'step2': L('Tap on "ReelBreak"'),
+      'step3': L('Turn the toggle switch ON ("Allow display over other apps")'),
       'action': () => NativeBridgeService.instance.openOverlaySettings(),
     },
     {
       'id': 'background_popup',
-      'title': 'Display pop-up windows',
+      'title': L('Display pop-up windows'),
       'subtitle': null,
       'icon': Icons.picture_in_picture_alt_rounded,
-      'stepBadge': 'Step 2',
-      'settingTitle': 'Display pop-up windows while running in the background',
-      'step1': 'Tap on "Other permissions" on the settings page',
-      'step2': 'Tap on "Display pop-up windows while running in the background"',
-      'step3': 'Select "Always allow" (हरा टिक ✔️)',
+      'stepBadge': L('Step 2'),
+      'settingTitle': L('Display pop-up windows while running in the background'),
+      'step1': L('Tap on "Other permissions" on the settings page'),
+      'step2': L('Tap on "Display pop-up windows while running in the background"'),
+      'step3': L('Select "Always allow" (हरा टिक ✔️)'),
       'action': () => NativeBridgeService.instance.openBackgroundPopupSettings(),
     },
     {
       'id': 'background_battery',
-      'title': 'Background',
+      'title': L('Background'),
       'subtitle': null,
       'icon': Icons.battery_charging_full_rounded,
-      'stepBadge': 'Step 3',
-      'settingTitle': 'Battery saver',
-      'step1': 'Tap on "Battery saver" on the app settings page',
-      'step2': 'Select "No restrictions" (कोई प्रतिबंध नहीं)',
-      'step3': 'Return back to BrainPal',
+      'stepBadge': L('Step 3'),
+      'settingTitle': L('Battery saver'),
+      'step1': L('Tap on "Battery saver" on the app settings page'),
+      'step2': L('Select "No restrictions" (कोई प्रतिबंध नहीं)'),
+      'step3': L('Return back to ReelBreak'),
       'action': () => NativeBridgeService.instance.requestIgnoreBatteryOptimization(),
     },
     {
       'id': 'autostart',
-      'title': 'Auto Start',
+      'title': L('Auto Start'),
       'subtitle': null,
       'icon': Icons.restart_alt_rounded,
-      'stepBadge': 'Step 4',
-      'settingTitle': 'Autostart',
-      'step1': 'Find "BrainPal" in the Autostart list',
-      'step2': 'Turn the toggle switch ON',
-      'step3': 'Return back to BrainPal',
+      'stepBadge': L('Step 4'),
+      'settingTitle': L('Autostart'),
+      'step1': L('Find "ReelBreak" in the Autostart list'),
+      'step2': L('Turn the toggle switch ON'),
+      'step3': L('Return back to ReelBreak'),
       'action': () => NativeBridgeService.instance.openAutoStartSettings(),
     },
     {
       'id': 'accessibility',
-      'title': 'Accessibility',
+      'title': L('Accessibility'),
       'subtitle': null,
       'icon': Icons.accessibility_new_rounded,
-      'stepBadge': 'Step 5',
-      'settingTitle': 'BrainPal Accessibility Service',
-      'step1': 'Tap on "Downloaded apps" or "Installed Services"',
-      'step2': 'Find "BrainPal" in the list',
-      'step3': 'Turn the toggle switch ON',
+      'stepBadge': L('Step 5'),
+      'settingTitle': L('ReelBreak Accessibility Service'),
+      'step1': L('Tap on "Downloaded apps" or "Installed Services"'),
+      'step2': L('Find "ReelBreak" in the list'),
+      'step3': L('Turn the toggle switch ON'),
       'action': () => NativeBridgeService.instance.openAccessibilitySettings(),
     },
     {
       'id': 'notification',
-      'title': 'Notification',
-      'subtitle': 'To send daily reels count',
+      'title': L('Notification'),
+      'subtitle': L('To send daily reels count'),
       'icon': Icons.notifications_active_rounded,
-      'stepBadge': 'Step 6',
-      'settingTitle': 'Notifications',
-      'step1': 'Allow notification permission prompt',
-      'step2': 'Or turn the notification switch ON',
-      'step3': 'Return back to BrainPal',
+      'stepBadge': L('Step 6'),
+      'settingTitle': L('Notifications'),
+      'step1': L('Allow notification permission prompt'),
+      'step2': L('Or turn the notification switch ON'),
+      'step3': L('Return back to ReelBreak'),
       'action': () => NativeBridgeService.instance.requestNotificationPermission(),
     },
   ];
@@ -187,7 +188,7 @@ class _PermissionScreenState extends State<PermissionScreen> with WidgetsBinding
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
           content: Text(
-            'Please grant all permissions to continue.',
+            L('Please grant all permissions to continue.'),
             style: GoogleFonts.inter(fontWeight: FontWeight.w600),
           ),
           backgroundColor: const Color(0xFFC62828),
@@ -281,7 +282,7 @@ class _PermissionScreenState extends State<PermissionScreen> with WidgetsBinding
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         Text(
-                          'Setting Unavailable / Disabled?',
+                          L('Setting Unavailable / Disabled?'),
                           style: GoogleFonts.outfit(
                             fontSize: 18,
                             fontWeight: FontWeight.w800,
@@ -289,7 +290,7 @@ class _PermissionScreenState extends State<PermissionScreen> with WidgetsBinding
                           ),
                         ),
                         Text(
-                          'Android 13 & 14 Restricted Settings Fix',
+                          L('Android 13 & 14 Restricted Settings Fix'),
                           style: GoogleFonts.inter(
                             fontSize: 12,
                             color: AppTheme.textGrey,
@@ -302,7 +303,7 @@ class _PermissionScreenState extends State<PermissionScreen> with WidgetsBinding
               ),
               const SizedBox(height: 18),
               Text(
-                'On Android 13 & 14, apps installed from outside Google Play Store have accessibility disabled by default. Follow these quick steps to unlock it:',
+                L('On Android 13 & 14, apps installed from outside Google Play Store have accessibility disabled by default. Follow these quick steps to unlock it:'),
                 style: GoogleFonts.inter(
                   fontSize: 13,
                   color: const Color(0xFFCCCCCC),
@@ -310,13 +311,13 @@ class _PermissionScreenState extends State<PermissionScreen> with WidgetsBinding
                 ),
               ),
               const SizedBox(height: 16),
-              _buildNumberedStep(1, 'Tap "Open App Info" button below.'),
+              _buildNumberedStep(1, L('Tap "Open App Info" button below.')),
               const SizedBox(height: 8),
-              _buildNumberedStep(2, 'Tap the 3 dots (⋮) in the top-right corner of the screen.'),
+              _buildNumberedStep(2, L('Tap the 3 dots (⋮) in the top-right corner of the screen.')),
               const SizedBox(height: 8),
-              _buildNumberedStep(3, 'Tap "Allow restricted settings" and verify PIN/fingerprint.'),
+              _buildNumberedStep(3, L('Tap "Allow restricted settings" and verify PIN/fingerprint.')),
               const SizedBox(height: 8),
-              _buildNumberedStep(4, 'Come back here and turn ON the permissions!'),
+              _buildNumberedStep(4, L('Come back here and turn ON the permissions!')),
               const SizedBox(height: 24),
               SizedBox(
                 width: double.infinity,
@@ -328,7 +329,7 @@ class _PermissionScreenState extends State<PermissionScreen> with WidgetsBinding
                   },
                   icon: const Icon(Icons.settings_outlined, color: Color(0xFF2B1600)),
                   label: Text(
-                    'Open App Info',
+                    L('Open App Info'),
                     style: GoogleFonts.inter(
                       fontSize: 15,
                       fontWeight: FontWeight.w800,
@@ -378,7 +379,7 @@ class _PermissionScreenState extends State<PermissionScreen> with WidgetsBinding
               const Icon(Icons.security_rounded, size: 48, color: AppTheme.primaryPeach),
               const SizedBox(height: 16),
               Text(
-                'Why does BrainPal need this?',
+                L('Why does ReelBreak need this?'),
                 textAlign: TextAlign.center,
                 style: GoogleFonts.outfit(
                   fontSize: 22,
@@ -388,7 +389,7 @@ class _PermissionScreenState extends State<PermissionScreen> with WidgetsBinding
               ),
               const SizedBox(height: 12),
               Text(
-                'BrainPal requires these permissions solely to count the reels you scroll in Instagram and to display your live floating badge. We NEVER access your private messages, photos, passwords, or financial information.',
+                L('ReelBreak requires these permissions solely to count the reels you scroll in Instagram and to display your live floating badge. We NEVER access your private messages, photos, passwords, or financial information.'),
                 textAlign: TextAlign.center,
                 style: GoogleFonts.inter(
                   fontSize: 14,
@@ -411,7 +412,7 @@ class _PermissionScreenState extends State<PermissionScreen> with WidgetsBinding
                     ),
                   ),
                   child: Text(
-                    'Got It',
+                    L('Got It'),
                     style: GoogleFonts.inter(
                       fontSize: 16,
                       fontWeight: FontWeight.w800,
@@ -531,7 +532,7 @@ class _PermissionScreenState extends State<PermissionScreen> with WidgetsBinding
                 ),
               ),
               child: Text(
-                'Allow',
+                L('Allow'),
                 style: GoogleFonts.inter(
                   fontSize: 15,
                   fontWeight: FontWeight.w800,
@@ -553,7 +554,7 @@ class _PermissionScreenState extends State<PermissionScreen> with WidgetsBinding
           ScaffoldMessenger.of(context).showSnackBar(
             SnackBar(
               content: Text(
-                'Please grant all permissions to use BrainPal.',
+                L('Please grant all permissions to use ReelBreak.'),
                 style: GoogleFonts.inter(fontWeight: FontWeight.w600),
               ),
               backgroundColor: const Color(0xFF2B1600),
@@ -575,7 +576,7 @@ class _PermissionScreenState extends State<PermissionScreen> with WidgetsBinding
 
                 // Headline exactly matching reference app
                 Text(
-                  'Enable permissions to start\ncounting reels',
+                  L('Enable permissions to start\ncounting reels'),
                   textAlign: TextAlign.center,
                   style: GoogleFonts.outfit(
                     fontSize: 27,
@@ -615,7 +616,7 @@ class _PermissionScreenState extends State<PermissionScreen> with WidgetsBinding
                                 const SizedBox(width: 8),
                                 Expanded(
                                   child: Text(
-                                    "Setting disabled or grayed out? Tap here to fix",
+                                    L("Setting disabled or grayed out? Tap here to fix"),
                                     style: GoogleFonts.inter(
                                       fontSize: 12,
                                       fontWeight: FontWeight.w600,
@@ -663,7 +664,7 @@ class _PermissionScreenState extends State<PermissionScreen> with WidgetsBinding
                         const SizedBox(width: 10),
                         Expanded(
                           child: Text(
-                            'Why should I give this permission?',
+                            L('Why should I give this permission?'),
                             style: GoogleFonts.inter(
                               fontSize: 14,
                               fontWeight: FontWeight.w700,
@@ -706,7 +707,7 @@ class _PermissionScreenState extends State<PermissionScreen> with WidgetsBinding
                           const Icon(Icons.lock_outline_rounded, size: 18),
                           const SizedBox(width: 8),
                           Text(
-                            'Grant all permissions to continue',
+                            L('Grant all permissions to continue'),
                             style: GoogleFonts.inter(
                               fontSize: 15,
                               fontWeight: FontWeight.w700,
@@ -714,7 +715,7 @@ class _PermissionScreenState extends State<PermissionScreen> with WidgetsBinding
                           ),
                         ] else ...[
                           Text(
-                            'Continue to BrainPal',
+                            L('Continue to ReelBreak'),
                             style: GoogleFonts.inter(
                               fontSize: 16,
                               fontWeight: FontWeight.w800,
@@ -782,7 +783,7 @@ class _PermissionGuideSheet extends StatelessWidget {
               ),
               const SizedBox(width: 12),
               Text(
-                'BrainPal',
+                'ReelBreak',
                 style: GoogleFonts.outfit(
                   fontSize: 22,
                   fontWeight: FontWeight.w800,
@@ -810,7 +811,7 @@ class _PermissionGuideSheet extends StatelessWidget {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(
-                      'BrainPal',
+                      'ReelBreak',
                       style: GoogleFonts.outfit(
                         fontSize: 18,
                         fontWeight: FontWeight.w800,
@@ -819,7 +820,7 @@ class _PermissionGuideSheet extends StatelessWidget {
                     ),
                     const SizedBox(height: 4),
                     Text(
-                      'Settings',
+                      L('Settings'),
                       style: GoogleFonts.inter(
                         fontSize: 12,
                         color: AppTheme.textGrey,
@@ -827,9 +828,9 @@ class _PermissionGuideSheet extends StatelessWidget {
                     ),
                     const SizedBox(height: 12),
 
-                    _mockSettingRow('Home screen shortcuts', isGranted: false),
+                    _mockSettingRow(L('Home screen shortcuts'), isGranted: false),
                     const SizedBox(height: 8),
-                    _mockSettingRow('Show on Lock screen', isGranted: false),
+                    _mockSettingRow(L('Show on Lock screen'), isGranted: false),
                     const SizedBox(height: 8),
                     _mockSettingRow(
                       permissionData['settingTitle'] as String,
@@ -837,7 +838,7 @@ class _PermissionGuideSheet extends StatelessWidget {
                       isTarget: true,
                     ),
                     const SizedBox(height: 8),
-                    _mockSettingRow('Display pop-up windows', isGranted: true),
+                    _mockSettingRow(L('Display pop-up windows'), isGranted: true),
                     const SizedBox(height: 24),
                   ],
                 ),
@@ -891,7 +892,7 @@ class _PermissionGuideSheet extends StatelessWidget {
                 ),
               ),
               child: Text(
-                'Open Settings',
+                L('Open Settings'),
                 style: GoogleFonts.inter(
                   fontSize: 16,
                   fontWeight: FontWeight.w800,

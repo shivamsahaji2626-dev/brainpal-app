@@ -4,6 +4,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import '../theme/app_theme.dart';
 import '../services/storage_service.dart';
 import 'brain_story_screen.dart';
+import '../services/auto_tr.dart';
 
 /// Onboarding: "What is your monthly salary?" → how much your reels cost in ₹ every year.
 class MoneyScreen extends StatefulWidget {
@@ -53,10 +54,10 @@ class _MoneyScreenState extends State<MoneyScreen> {
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               const SizedBox(height: 12),
-              Text('What is your monthly salary?',
+              Text(L('What is your monthly salary?'),
                   style: GoogleFonts.outfit(fontSize: 28, fontWeight: FontWeight.w800, color: Colors.white)),
               const SizedBox(height: 6),
-              Text('Student? Pick what you expect to earn.', style: GoogleFonts.inter(color: AppTheme.textGrey)),
+              Text(L('Student? Pick what you expect to earn.'), style: GoogleFonts.inter(color: AppTheme.textGrey)),
               const SizedBox(height: 20),
               Wrap(
                 spacing: 10,
@@ -77,10 +78,10 @@ class _MoneyScreenState extends State<MoneyScreen> {
               ),
               const Spacer(),
               if (_salary != null) ...[
-                Text('Your reels cost you', style: GoogleFonts.inter(fontSize: 18, color: AppTheme.textGrey)),
+                Text(L('Your reels cost you'), style: GoogleFonts.inter(fontSize: 18, color: AppTheme.textGrey)),
                 Text(_rupees(cost),
                     style: GoogleFonts.outfit(fontSize: 52, fontWeight: FontWeight.w900, color: AppTheme.accentRed)),
-                Text('every year — ${hoursYear.round()} hours, about ${(hoursYear / 24).round()} full days.',
+                Text(Lf('every year — {0} hours, about {1} full days.', [hoursYear.round(), (hoursYear / 24).round()]),
                     style: GoogleFonts.inter(fontSize: 16, color: AppTheme.textGrey)),
                 const Spacer(),
               ],
@@ -101,7 +102,7 @@ class _MoneyScreenState extends State<MoneyScreen> {
                     padding: const EdgeInsets.symmetric(vertical: 16),
                     shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(28)),
                   ),
-                  child: Text('Win back my time', style: GoogleFonts.inter(fontSize: 16, fontWeight: FontWeight.w800)),
+                  child: Text(L('Win back my time'), style: GoogleFonts.inter(fontSize: 16, fontWeight: FontWeight.w800)),
                 ),
               ),
             ],

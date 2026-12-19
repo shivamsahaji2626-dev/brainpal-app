@@ -9,6 +9,7 @@ import '../widgets/login_sheet.dart';
 import '../widgets/ui_kit.dart';
 import '../services/analytics_service.dart';
 import '../widgets/brain_mascot_avatar.dart';
+import '../services/auto_tr.dart';
 
 const _brainStates = [
   ('😊', 'Fresh'),
@@ -25,12 +26,12 @@ const _reactionInfo = {
 };
 
 /// Join a friend's battle by code. Used by the Battle tab and by invite links
-/// (brainpal://invite/CODE).
+/// (reelbreak://invite/CODE).
 Future<bool> showJoinBattleDialog(BuildContext context, {String? code}) async {
   final backend = BackendService.instance;
   if (!backend.isConfigured) {
     ScaffoldMessenger.of(context).showSnackBar(
-      const SnackBar(content: Text('Battle server is not set up yet.')),
+      SnackBar(content: Text(L('Battle server is not set up yet.'))),
     );
     return false;
   }
@@ -65,12 +66,12 @@ class BattlesScreenState extends State<BattlesScreen> {
   Timer? _refreshTimer;
   final _nameController = TextEditingController();
 
-  final List<String> _inviteIdeas = const [
-    'Invite your Bestie 🤝',
-    'Invite the Reel Addict 📱',
-    'Invite the Night Owl 🦉',
-    'Invite a Doomscroller 🧟',
-    'Invite a Rival 😈',
+  final List<String> _inviteIdeas = [
+    L('Invite your Bestie 🤝'),
+    L('Invite the Reel Addict 📱'),
+    L('Invite the Night Owl 🦉'),
+    L('Invite a Doomscroller 🧟'),
+    L('Invite a Rival 😈'),
   ];
 
   @override
@@ -116,7 +117,7 @@ class BattlesScreenState extends State<BattlesScreen> {
         final info = _reactionInfo[r.kind];
         if (info == null) continue;
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('${info.$1} ${r.fromName} ${info.$3}')),
+          SnackBar(content: Text('${info.$1} ${r.fromName} ${L(info.$3)}')),
         );
       }
     } on BackendException catch (e) {
@@ -129,7 +130,7 @@ class BattlesScreenState extends State<BattlesScreen> {
   Future<void> _register() async {
     final name = _nameController.text.trim();
     if (name.length < 2) {
-      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Please enter your name.')));
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(L('Please enter your name.'))));
       return;
     }
     setState(() => _loading = true);
@@ -153,13 +154,12 @@ class BattlesScreenState extends State<BattlesScreen> {
     AnalyticsService.instance.log('invite_share');
     try {
       final (code, link) = await backend.createInviteLink();
-      final text = 'Join me on BrainPal and let\'s find out who scrolls less! 🧠⚔️\n'
-          '$link\n\nOr open BrainPal → Battle → Join with code: $code';
+      final text = Lf('Join me on ReelBreak and let\'s find out who scrolls less! 🧠⚔️\n{0}\n\nOr open ReelBreak → Battle → Join with code: {1}', [link, code]);
       if (copyOnly) {
         await Clipboard.setData(ClipboardData(text: text));
         if (mounted) {
           ScaffoldMessenger.of(context).showSnackBar(
-            const SnackBar(content: Text('Copied. Share with a friend!')),
+            SnackBar(content: Text(L('Copied. Share with a friend!'))),
           );
         }
         return;
@@ -288,7 +288,7 @@ class BattlesScreenState extends State<BattlesScreen> {
           count: e.count,
           isMe: e.isMe,
           over: e.count > e.dailyLimit,
-          sub: e.isUninstalled ? 'Uninstalled' : null,
+          sub: e.isUninstalled ? L('Uninstalled') : null,
           onTap: e.isMe ? null : () => _friendActions(e),
         ));
       }
@@ -450,11 +450,11 @@ class BattlesScreenState extends State<BattlesScreen> {
           const SizedBox(height: 12),
           const BrainMascotAvatar(size: 120),
           const SizedBox(height: 12),
-          Text('Battle your friends',
+          Text(L('Battle your friends'),
               style: GoogleFonts.outfit(fontSize: 28, fontWeight: FontWeight.w900, color: AppTheme.textWhite)),
           const SizedBox(height: 8),
           Text(
-            'Whoever scrolls fewer reels wins the day.\nFriends only see your reel count.',
+            L('Whoever scrolls fewer reels wins the day.\nFriends only see your reel count.'),
             textAlign: TextAlign.center,
             style: GoogleFonts.inter(fontSize: 15, color: AppTheme.textGrey),
           ),
@@ -465,7 +465,7 @@ class BattlesScreenState extends State<BattlesScreen> {
             textCapitalization: TextCapitalization.words,
             style: GoogleFonts.inter(color: Colors.white, fontSize: 16),
             decoration: InputDecoration(
-              labelText: 'Your name (friends will see this)',
+              labelText: L('Your name (friends will see this)'),
               labelStyle: GoogleFonts.inter(color: AppTheme.textGrey),
               filled: true,
               fillColor: AppTheme.card,
@@ -480,7 +480,7 @@ class BattlesScreenState extends State<BattlesScreen> {
           const SizedBox(height: 16),
           _loading
               ? const CircularProgressIndicator(color: AppTheme.primaryPeach)
-              : PeachButton(label: 'Start battling', onTap: _register),
+              : PeachButton(label: L('Start battling'), onTap: _register),
         ],
       ),
     );
@@ -509,7 +509,7 @@ class BattlesScreenState extends State<BattlesScreen> {
             children: [
               Text(t('friends'), style: GoogleFonts.outfit(fontSize: 24, fontWeight: FontWeight.w800, color: AppTheme.textWhite)),
               const SizedBox(height: 4),
-              Text('Tap a friend on the board to react or remove them.',
+              Text(L('Tap a friend on the board to react or remove them.'),
                   style: GoogleFonts.inter(fontSize: 13, color: AppTheme.textGrey)),
               const SizedBox(height: 16),
               _inviteCard(),
@@ -530,7 +530,7 @@ class BattlesScreenState extends State<BattlesScreen> {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Text('Your code', style: GoogleFonts.inter(fontSize: 13, color: AppTheme.textGrey)),
+              Text(L('Your code'), style: GoogleFonts.inter(fontSize: 13, color: AppTheme.textGrey)),
               const SizedBox(height: 4),
               ValueListenableBuilder<String?>(
                 valueListenable: backend.myUserId,
@@ -540,19 +540,19 @@ class BattlesScreenState extends State<BattlesScreen> {
                 ),
               ),
               const SizedBox(height: 8),
-              Text('Give & Get: when a friend you invite uses BrainPal for 3 days, you both get 7 days of Pro.',
+              Text(L('Give & Get: when a friend you invite uses ReelBreak for 3 days, you both get 7 days of Pro.'),
                   style: GoogleFonts.inter(fontSize: 12, color: AppTheme.textGrey)),
             ],
           ),
         ),
         const SizedBox(height: 14),
-        PeachButton(label: 'Invite on WhatsApp', onTap: () => _shareInvite(whatsapp: true)),
+        PeachButton(label: L('Invite on WhatsApp'), onTap: () => _shareInvite(whatsapp: true)),
         const SizedBox(height: 10),
         Row(
           children: [
             Expanded(
               child: OutlineWideButton(
-                label: 'Copy',
+                label: L('Copy'),
                 icon: Icons.copy_rounded,
                 onTap: () => _shareInvite(copyOnly: true),
               ),
@@ -560,7 +560,7 @@ class BattlesScreenState extends State<BattlesScreen> {
             const SizedBox(width: 10),
             Expanded(
               child: OutlineWideButton(
-                label: 'Share',
+                label: L('Share'),
                 icon: Icons.share_rounded,
                 onTap: () => _shareInvite(whatsapp: false),
               ),
@@ -574,7 +574,7 @@ class BattlesScreenState extends State<BattlesScreen> {
             final joined = await showJoinBattleDialog(context);
             if (joined) refresh();
           },
-          child: Text('Got a code? Join with code',
+          child: Text(L('Got a code? Join with code'),
               style: GoogleFonts.inter(fontWeight: FontWeight.w800, color: AppTheme.primaryPeach)),
         ),
       ],
@@ -592,10 +592,10 @@ class BattlesScreenState extends State<BattlesScreen> {
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
-              Text('${friend.displayName}: ${friend.count} reels',
+              Text(Lf('{0}: {1} reels', [friend.displayName, friend.count]),
                   style: GoogleFonts.outfit(fontSize: 20, fontWeight: FontWeight.w800, color: Colors.white)),
               const SizedBox(height: 4),
-              Text('High-fives for under the limit, tomatoes for over.',
+              Text(L('High-fives for under the limit, tomatoes for over.'),
                   style: GoogleFonts.inter(fontSize: 13, color: AppTheme.textGrey)),
               const SizedBox(height: 18),
               Row(
@@ -610,7 +610,7 @@ class BattlesScreenState extends State<BattlesScreen> {
                               children: [
                                 Text(r.value.$1, style: const TextStyle(fontSize: 40)),
                                 const SizedBox(height: 4),
-                                Text(r.value.$2, style: GoogleFonts.inter(fontSize: 12, color: Colors.white)),
+                                Text(L(r.value.$2), style: GoogleFonts.inter(fontSize: 12, color: Colors.white)),
                               ],
                             ),
                           ),
@@ -621,13 +621,13 @@ class BattlesScreenState extends State<BattlesScreen> {
               TextButton.icon(
                 onPressed: () => Navigator.pop(context, 'vote'),
                 icon: const Icon(Icons.how_to_vote_rounded, color: AppTheme.primaryPeach),
-                label: Text('Guess which app they scroll most',
+                label: Text(L('Guess which app they scroll most'),
                     style: GoogleFonts.inter(color: AppTheme.primaryPeach, fontWeight: FontWeight.w700)),
               ),
               TextButton.icon(
                 onPressed: () => Navigator.pop(context, 'remove'),
                 icon: const Icon(Icons.person_remove_rounded, color: AppTheme.accentRed),
-                label: Text('Remove friend', style: GoogleFonts.inter(color: AppTheme.accentRed, fontWeight: FontWeight.w700)),
+                label: Text(L('Remove friend'), style: GoogleFonts.inter(color: AppTheme.accentRed, fontWeight: FontWeight.w700)),
               ),
             ],
           ),
@@ -646,26 +646,26 @@ class BattlesScreenState extends State<BattlesScreen> {
           context: context,
           builder: (context) => AlertDialog(
             backgroundColor: AppTheme.surface,
-            title: Text('Delete ${friend.displayName} from your friend list?',
+            title: Text(Lf('Delete {0} from your friend list?', [friend.displayName]),
                 style: GoogleFonts.outfit(color: Colors.white, fontWeight: FontWeight.w800)),
-            content: Text('Battle data with ${friend.displayName} will be removed. You can invite them again later.',
+            content: Text(Lf('Battle data with {0} will be removed. You can invite them again later.', [friend.displayName]),
                 style: GoogleFonts.inter(color: AppTheme.textGrey)),
             actions: [
-              TextButton(onPressed: () => Navigator.pop(context, false), child: const Text('Cancel')),
-              TextButton(onPressed: () => Navigator.pop(context, true), child: const Text('Delete')),
+              TextButton(onPressed: () => Navigator.pop(context, false), child: Text(L('Cancel'))),
+              TextButton(onPressed: () => Navigator.pop(context, true), child: Text(L('Delete'))),
             ],
           ),
         );
         if (ok != true) return;
         await backend.removeFriend(friend.brUserId);
-        if (mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Friend deleted')));
+        if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(L('Friend deleted'))));
         await refresh();
       } else {
         await backend.sendReaction(friend.brUserId, action, friend.count);
         final info = _reactionInfo[action]!;
         if (mounted) {
           ScaffoldMessenger.of(context).showSnackBar(
-            SnackBar(content: Text('${info.$1} ${info.$2} sent to ${friend.displayName}!')),
+            SnackBar(content: Text(Lf('{0} {1} sent to {2}!', [info.$1, L(info.$2), friend.displayName]))),
           );
         }
       }
@@ -684,16 +684,16 @@ class BattlesScreenState extends State<BattlesScreen> {
     final diff = rival.count - me.count; // >0 means I have fewer reels = winning
     String text;
     if (_yesterday) {
-      text = diff > 0 ? 'You beat ${rival.displayName}! 🏆' : (diff < 0 ? '${rival.displayName} beat you' : 'Dead even');
+      text = diff > 0 ? Lf('You beat {0}! 🏆', [rival.displayName]) : (diff < 0 ? Lf('{0} beat you', [rival.displayName]) : L('Dead even'));
     } else if (rival.lastSyncMs > 0 &&
         DateTime.now().difference(DateTime.fromMillisecondsSinceEpoch(rival.lastSyncMs)).inHours >= 12) {
-      text = '${rival.displayName} hasn\'t opened BrainPal today';
+      text = Lf('{0} hasn\'t opened ReelBreak today', [rival.displayName]);
     } else if (diff == 0) {
-      text = 'Dead even 🤝';
+      text = L('Dead even 🤝');
     } else if (diff > 0) {
-      text = diff <= 3 ? 'Up by $diff. Hold on!' : 'You\'re winning by $diff 💪';
+      text = diff <= 3 ? Lf('Up by {0}. Hold on!', [diff]) : Lf('You\'re winning by {0} 💪', [diff]);
     } else {
-      text = -diff <= 3 ? 'Down ${-diff}. Put it down!' : '${rival.displayName} is ahead by ${-diff}';
+      text = -diff <= 3 ? Lf('Down {0}. Put it down!', [-diff]) : Lf('{0} is ahead by {1}', [rival.displayName, -diff]);
     }
     final total = (me.count + rival.count).clamp(1, 1 << 30);
     // My side of the rope grows when I have FEWER reels
@@ -711,7 +711,7 @@ class BattlesScreenState extends State<BattlesScreen> {
           const SizedBox(height: 12),
           Row(
             children: [
-              Text('You ${me.count}', style: GoogleFonts.inter(color: AppTheme.cream, fontWeight: FontWeight.w800)),
+              Text(Lf('You {0}', [me.count]), style: GoogleFonts.inter(color: AppTheme.cream, fontWeight: FontWeight.w800)),
               const SizedBox(width: 8),
               Expanded(
                 child: ClipRRect(
@@ -754,21 +754,21 @@ class BattlesScreenState extends State<BattlesScreen> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text('🗳️ Which app do friends think you scroll?',
+          Text(L('🗳️ Which app do friends think you scroll?'),
               style: GoogleFonts.inter(fontSize: 15, fontWeight: FontWeight.w800, color: Colors.white)),
           const SizedBox(height: 6),
           if (_voteTotal == 0)
-            Text('No guesses yet. Ask friends to tap your name and guess!',
+            Text(L('No guesses yet. Ask friends to tap your name and guess!'),
                 style: GoogleFonts.inter(fontSize: 13, color: AppTheme.textGrey))
           else
-            ...sorted.map((e) => Text('${names[e.key] ?? e.key}: ${e.value} of $_voteTotal',
+            ...sorted.map((e) => Text(Lf('{0}: {1} of {2}', [names[e.key] ?? e.key, e.value, _voteTotal]),
                 style: GoogleFonts.inter(fontSize: 13, color: AppTheme.textGrey))),
           TextButton(
             onPressed: () => backend.shareText(
-              'Guess which app I scroll the most! 🧐 Open BrainPal → Battle → tap my name.',
+              L('Guess which app I scroll the most! 🧐 Open ReelBreak → Battle → tap my name.'),
               whatsapp: true,
             ),
-            child: const Text('Ask friends which app I scroll'),
+            child: Text(L('Ask friends which app I scroll')),
           ),
         ],
       ),
@@ -776,12 +776,12 @@ class BattlesScreenState extends State<BattlesScreen> {
   }
 
   Future<void> _castVote(DuelEntry friend) async {
-    const apps = {
-      'instagram': '📸 Instagram',
-      'youtube': '▶️ YouTube',
-      'facebook': '📘 Facebook',
-      'snapchat': '👻 Snapchat',
-      'tiktok': '🎵 TikTok',
+    final apps = {
+      'instagram': L('📸 Instagram'),
+      'youtube': L('▶️ YouTube'),
+      'facebook': L('📘 Facebook'),
+      'snapchat': L('👻 Snapchat'),
+      'tiktok': L('🎵 TikTok'),
     };
     final pick = await showModalBottomSheet<String>(
       context: context,
@@ -791,7 +791,7 @@ class BattlesScreenState extends State<BattlesScreen> {
           mainAxisSize: MainAxisSize.min,
           children: [
             const SizedBox(height: 12),
-            Text('Which app does ${friend.displayName} scroll most?',
+            Text(Lf('Which app does {0} scroll most?', [friend.displayName]),
                 style: GoogleFonts.outfit(fontSize: 18, fontWeight: FontWeight.w800, color: Colors.white)),
             ...apps.entries.map((e) => ListTile(
                   title: Text(e.value, style: const TextStyle(color: Colors.white)),
@@ -805,7 +805,7 @@ class BattlesScreenState extends State<BattlesScreen> {
     try {
       await backend.castVote(friend.brUserId, pick);
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Guess sent 🗳️')));
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(L('Guess sent 🗳️'))));
       }
     } on BackendException catch (e) {
       if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(e.message)));
@@ -875,7 +875,7 @@ class _JoinSheetState extends State<_JoinSheet> {
   Future<void> _join() async {
     final code = BackendService.normalizeCode(_code.text);
     if (code.length < 6) {
-      setState(() => _error = 'Enter the 8-letter code your friend shared.');
+      setState(() => _error = L('Enter the 8-letter code your friend shared.'));
       return;
     }
     // Reference app: "Login or Create an account to join battle"
@@ -891,7 +891,7 @@ class _JoinSheetState extends State<_JoinSheet> {
         if (name.length < 2) {
           setState(() {
             _busy = false;
-            _error = 'Please enter your name.';
+            _error = L('Please enter your name.');
           });
           return;
         }
@@ -902,7 +902,7 @@ class _JoinSheetState extends State<_JoinSheet> {
       if (!mounted) return;
       Navigator.pop(context, true);
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('Battle started! ⚔️ $friendName joined the battle')),
+        SnackBar(content: Text(Lf('Battle started! ⚔️ {0} joined the battle', [friendName]))),
       );
     } on BackendException catch (e) {
       if (mounted) {
@@ -940,7 +940,7 @@ class _JoinSheetState extends State<_JoinSheet> {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           Text(
-            _inviterName != null ? '$_inviterName challenged you! ⚔️' : 'Join a battle',
+            _inviterName != null ? Lf('{0} challenged you! ⚔️', [_inviterName]) : L('Join a battle'),
             textAlign: TextAlign.center,
             style: GoogleFonts.outfit(fontSize: 22, fontWeight: FontWeight.w800, color: Colors.white),
           ),
@@ -950,7 +950,7 @@ class _JoinSheetState extends State<_JoinSheet> {
             maxLength: 12,
             textCapitalization: TextCapitalization.characters,
             style: GoogleFonts.robotoMono(color: Colors.white, fontSize: 18, letterSpacing: 2),
-            decoration: _field('Friend\'s code'),
+            decoration: _field(L('Friend\'s code')),
           ),
           if (!backend.isRegistered) ...[
             const SizedBox(height: 12),
@@ -959,7 +959,7 @@ class _JoinSheetState extends State<_JoinSheet> {
               maxLength: 30,
               textCapitalization: TextCapitalization.words,
               style: GoogleFonts.inter(color: Colors.white, fontSize: 16),
-              decoration: _field('Your name'),
+              decoration: _field(L('Your name')),
             ),
           ],
           if (_error != null) ...[
@@ -978,7 +978,7 @@ class _JoinSheetState extends State<_JoinSheet> {
             child: _busy
                 ? const SizedBox(
                     width: 20, height: 20, child: CircularProgressIndicator(strokeWidth: 2, color: AppTheme.primaryPeachText))
-                : Text('Join battle', style: GoogleFonts.inter(fontSize: 16, fontWeight: FontWeight.w800)),
+                : Text(L('Join battle'), style: GoogleFonts.inter(fontSize: 16, fontWeight: FontWeight.w800)),
           ),
         ],
       ),

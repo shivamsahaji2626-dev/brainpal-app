@@ -4,6 +4,7 @@ import 'package:flutter/services.dart';
 import 'package:google_fonts/google_fonts.dart';
 import '../theme/app_theme.dart';
 import 'onboarding_limit_screen.dart';
+import '../services/auto_tr.dart';
 
 /// Onboarding story: your brain battery drains reel by reel through the day,
 /// then a hammer smashes the reels phone ("BrainPal stops the drain").
@@ -63,7 +64,7 @@ class _BrainStoryScreenState extends State<BrainStoryScreen> with TickerProvider
             children: [
               Align(
                 alignment: Alignment.centerRight,
-                child: TextButton(onPressed: _next, child: const Text('Skip')),
+                child: TextButton(onPressed: _next, child: Text(L('Skip'))),
               ),
               Expanded(child: _showHammer ? _hammerScene() : _batteryScene()),
               SizedBox(
@@ -76,7 +77,7 @@ class _BrainStoryScreenState extends State<BrainStoryScreen> with TickerProvider
                     padding: const EdgeInsets.symmetric(vertical: 16),
                     shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(28)),
                   ),
-                  child: Text('I\'m in', style: GoogleFonts.inter(fontSize: 16, fontWeight: FontWeight.w800)),
+                  child: Text(L('I\'m in'), style: GoogleFonts.inter(fontSize: 16, fontWeight: FontWeight.w800)),
                 ),
               ),
             ],
@@ -96,7 +97,7 @@ class _BrainStoryScreenState extends State<BrainStoryScreen> with TickerProvider
       builder: (context, _) {
         final t = Curves.easeIn.transform(_drain.value);
         final level = (1 - t).clamp(0.0, 1.0);
-        final text = _steps.lastWhere((s) => _drain.value >= s.$1).$2;
+        final text = L(_steps.lastWhere((s) => _drain.value >= s.$1).$2);
         final color = level > 0.5
             ? AppTheme.accentGreen
             : level > 0.2
@@ -105,7 +106,7 @@ class _BrainStoryScreenState extends State<BrainStoryScreen> with TickerProvider
         return Column(
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
-            Text('Your energy', style: GoogleFonts.inter(color: AppTheme.textGrey, fontSize: 16)),
+            Text(L('Your energy'), style: GoogleFonts.inter(color: AppTheme.textGrey, fontSize: 16)),
             const SizedBox(height: 12),
             // Battery
             Container(
@@ -171,7 +172,7 @@ class _BrainStoryScreenState extends State<BrainStoryScreen> with TickerProvider
                         border: Border.all(color: Colors.white38, width: 3),
                       ),
                       child: Center(
-                        child: Text('REELS\n∞',
+                        child: Text(L('REELS\n∞'),
                             textAlign: TextAlign.center,
                             style: GoogleFonts.outfit(fontSize: 26, fontWeight: FontWeight.w900, color: Colors.white)),
                       ),
@@ -207,7 +208,7 @@ class _BrainStoryScreenState extends State<BrainStoryScreen> with TickerProvider
             AnimatedOpacity(
               duration: const Duration(milliseconds: 400),
               opacity: smashed ? 1 : 0,
-              child: Text('BrainPal\nstops the drain.',
+              child: Text(L('ReelBreak\nstops the drain.'),
                   textAlign: TextAlign.center,
                   style: GoogleFonts.outfit(fontSize: 30, fontWeight: FontWeight.w900, color: AppTheme.primaryPeach)),
             ),

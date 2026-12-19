@@ -8,6 +8,7 @@ import '../config.dart';
 import 'analytics_service.dart';
 import 'backend_service.dart';
 import 'storage_service.dart';
+import 'auto_tr.dart';
 
 /// One way to buy a plan on Google Play: the base plan, a free trial, or a discount offer.
 class PlanOffer {
@@ -208,7 +209,7 @@ class BillingService {
     if (offer == 'discount') chosen = discountOffer(productId);
     final p = chosen?.details ?? product(productId);
     if (p == null) {
-      message.value = 'Plans are not available. Make sure the app is installed from Play Store.';
+      message.value = L('Plans are not available. Make sure the app is installed from Play Store.');
       return;
     }
     busy.value = true;
@@ -225,7 +226,7 @@ class BillingService {
       await _iap.buyNonConsumable(purchaseParam: param);
     } catch (_) {
       busy.value = false;
-      message.value = 'Could not open Google Play. Try again.';
+      message.value = L('Could not open Google Play. Try again.');
     }
   }
 
@@ -233,7 +234,7 @@ class BillingService {
   Future<void> buyPass() async {
     final p = pass.value;
     if (p == null) {
-      message.value = 'Pay once is not available right now.';
+      message.value = L('Pay once is not available right now.');
       return;
     }
     busy.value = true;
@@ -247,7 +248,7 @@ class BillingService {
       await _iap.buyConsumable(purchaseParam: PurchaseParam(productDetails: p));
     } catch (_) {
       busy.value = false;
-      message.value = 'Could not open Google Play. Try again.';
+      message.value = L('Could not open Google Play. Try again.');
     }
   }
 
@@ -282,7 +283,7 @@ class BillingService {
     Future.delayed(const Duration(seconds: 4), () {
       if (busy.value) {
         busy.value = false;
-        if (!StorageService.instance.isPro) message.value = 'No earlier purchase found.';
+        if (!StorageService.instance.isPro) message.value = L('No earlier purchase found.');
       }
     });
   }
@@ -292,7 +293,7 @@ class BillingService {
       switch (p.status) {
         case PurchaseStatus.pending:
           busy.value = true;
-          message.value = 'Waiting for payment…';
+          message.value = L('Waiting for payment…');
           break;
         case PurchaseStatus.canceled:
           busy.value = false;
@@ -300,12 +301,12 @@ class BillingService {
             abandoned.value = _lastBuy;
             AnalyticsService.instance.log('checkout_abandoned', {'product': _lastBuy!.productId});
           } else {
-            message.value = 'Payment cancelled.';
+            message.value = L('Payment cancelled.');
           }
           break;
         case PurchaseStatus.error:
           busy.value = false;
-          message.value = 'Payment failed. You were not charged.';
+          message.value = L('Payment failed. You were not charged.');
           if (_lastBuy != null) abandoned.value = _lastBuy;
           break;
         case PurchaseStatus.purchased:
@@ -372,10 +373,10 @@ class BillingService {
       } catch (_) {}
       _lastBuy = null;
       abandoned.value = null;
-      message.value = offerKind == 'trial' ? 'Free trial started 🎉' : 'Pro is on. Thank you! 🎉';
+      message.value = offerKind == 'trial' ? L('Free trial started 🎉') : L('Pro is on. Thank you! 🎉');
       AnalyticsService.instance.log('pro_purchased', {'product': p.productID, 'offer': offerKind ?? 'base'});
     } else {
-      message.value = 'This purchase has ended or was refunded.';
+      message.value = L('This purchase has ended or was refunded.');
     }
     busy.value = false;
   }
@@ -412,7 +413,7 @@ class BillingService {
       final prefs = await SharedPreferences.getInstance();
       await prefs.remove('checkout_remind_at_ms');
     } catch (_) {}
-    message.value = 'Pro is on for $kProPassDays days. Thank you! 🎉';
+    message.value = Lf('Pro is on for {0} days. Thank you! 🎉', [kProPassDays]);
     AnalyticsService.instance.log('pro_purchased', {'product': p.productID, 'offer': 'pass'});
     busy.value = false;
   }

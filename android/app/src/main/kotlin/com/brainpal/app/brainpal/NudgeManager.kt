@@ -57,7 +57,7 @@ class NudgeManager(
 
     private fun dp(v: Int): Int = (v * context.resources.displayMetrics.density).toInt()
     private fun hi(): Boolean = BrainPalStore.language(context) == "hi"
-    private fun t(en: String, hi: String): String = if (hi()) hi else en
+    private fun t(en: String, vararg a: Any?): String = NativeTr.s(context, en, *a)
     private fun nudgesOn(): Boolean = BrainPalStore.getBool(BrainPalStore.prefs(context), "flutter.nudges_enabled", true)
 
     // ── Session tracking ─────────────────────────────────────────────────────
@@ -118,10 +118,10 @@ class NudgeManager(
             val nightKey = if (hour < 4) BrainPalStore.dateOffset(-1) else BrainPalStore.today()
             if (BrainPalStore.firstTimeToday(context, "late_night", nightKey)) {
                 show(
-                    "🌙", t("It's late.", "बहुत रात हो गई है।"),
-                    t("You'll be tired tomorrow.", "कल थकान होगी।"),
-                    t("Lock till 7 am", "सुबह 7 तक लॉक") to { lockUntil(LockManager.nextHour(7)) },
-                    t("Keep scrolling", "चलने दो") to {},
+                    "🌙", t("It's late."),
+                    t("You'll be tired tomorrow."),
+                    t("Lock till 7 am") to { lockUntil(LockManager.nextHour(7)) },
+                    t("Keep scrolling") to {},
                     isLock = true
                 )
                 return
@@ -132,18 +132,18 @@ class NudgeManager(
         if (lastSessionEndMs > 0 && now - lastSessionEndMs < 5 * 60_000L && lastSessionReels >= 5) {
             if (lastSessionApp != null && lastSessionApp != appKey) {
                 show(
-                    "🔁", t("Switched to ${BrainPalStore.appLabel(appKey)}?", "${BrainPalStore.appLabel(appKey)} पे आ गए?"),
-                    t("Same scroll, new app.", "वही स्क्रॉल, नया ऐप।"),
-                    t("Lock reels 1 hour", "1 घंटा लॉक") to { lockUntil(now + 3_600_000L) },
-                    t("Keep scrolling", "चलने दो") to {},
+                    "🔁", t("Switched to {0}?", BrainPalStore.appLabel(appKey)),
+                    t("Same scroll, new app."),
+                    t("Lock reels 1 hour") to { lockUntil(now + 3_600_000L) },
+                    t("Keep scrolling") to {},
                     isLock = true
                 )
             } else {
                 show(
-                    "👀", t("Back already?", "फिर से आ गए?"),
-                    t("Your dream is waiting.", "तुम्हारा सपना इंतज़ार कर रहा है।"),
-                    t("Lock reels 1 hour", "1 घंटा लॉक") to { lockUntil(now + 3_600_000L) },
-                    t("Keep scrolling", "चलने दो") to {},
+                    "👀", t("Back already?"),
+                    t("Your dream is waiting."),
+                    t("Lock reels 1 hour") to { lockUntil(now + 3_600_000L) },
+                    t("Keep scrolling") to {},
                     isLock = true
                 )
             }
@@ -155,10 +155,10 @@ class NudgeManager(
             val time = String.format(Locale.US, "%d:%02d", if (hour % 12 == 0) 12 else hour % 12,
                 Calendar.getInstance().get(Calendar.MINUTE))
             show(
-                "⏰", t("$time again.", "फिर $time बजे।"),
-                t("You were scrolling at this time yesterday too.", "कल भी इसी वक़्त रील्स देख रहे थे।"),
-                t("Stop here", "यहीं रुको") to { exitReels() },
-                t("Keep scrolling", "चलने दो") to {}
+                "⏰", t("{0} again.", time),
+                t("You were scrolling at this time yesterday too."),
+                t("Stop here") to { exitReels() },
+                t("Keep scrolling") to {}
             )
         }
     }
@@ -196,9 +196,9 @@ class NudgeManager(
         if (todayCount > 0 && todayCount % 50 == 0 && BrainPalStore.getBool(p, "flutter.roasts_enabled", true)) {
             val (emoji, line) = Roasts.pick(BrainPalStore.language(context))
             show(
-                emoji, line, t("$todayCount reels. Lock reels for today?", "$todayCount रील्स। आज के लिए लॉक करें?"),
-                t("Lock reels", "रील्स लॉक करो") to { lockUntil(LockManager.nextMidnightMs()) },
-                t("Keep scrolling", "चलने दो") to {},
+                emoji, line, t("{0} reels. Lock reels for today?", todayCount),
+                t("Lock reels") to { lockUntil(LockManager.nextMidnightMs()) },
+                t("Keep scrolling") to {},
                 force = true, durationMs = 12_000L, big = true, roastMedia = true, isLock = true
             )
             return
@@ -206,10 +206,10 @@ class NudgeManager(
         if (todayCount > 0 && todayCount % 25 == 0) {
             // Same words as the real app's milestone card.
             show(
-                "🧠", t("You hit $todayCount today.", "आज $todayCount पूरी हो गईं।"),
-                t("Lock reels for today?", "आज के लिए रील्स लॉक करें?"),
-                t("Lock reels", "रील्स लॉक करो") to { lockUntil(LockManager.nextMidnightMs()) },
-                t("Keep scrolling", "चलने दो") to {},
+                "🧠", t("You hit {0} today.", todayCount),
+                t("Lock reels for today?"),
+                t("Lock reels") to { lockUntil(LockManager.nextMidnightMs()) },
+                t("Keep scrolling") to {},
                 force = true, isLock = true
             )
             return
@@ -218,20 +218,20 @@ class NudgeManager(
         // 2. Limit near / hit
         if (blocker && left == 5 && BrainPalStore.firstTimeToday(context, "limit_near")) {
             show(
-                "✋", t("Your limit is $limit.", "आपकी लिमिट $limit है।"),
-                t("You're at $todayCount. 5 left.", "आप $todayCount पे हैं। 5 बाकी।"),
-                t("Stop here", "यहीं रुको") to { exitReels() },
-                t("Keep scrolling", "चलने दो") to {},
+                "✋", t("Your limit is {0}.", limit),
+                t("You're at {0}. 5 left.", todayCount),
+                t("Stop here") to { exitReels() },
+                t("Keep scrolling") to {},
                 force = true
             )
             return
         }
         if (!blocker && todayCount == limit && BrainPalStore.firstTimeToday(context, "limit_hit")) {
             show(
-                "🎯", t("You hit $limit today.", "आज $limit पूरी हो गईं।"),
-                t("Lock reels for today?", "आज के लिए रील्स लॉक करें?"),
-                t("Lock reels", "रील्स लॉक करो") to { lockUntil(LockManager.nextMidnightMs()) },
-                t("Keep scrolling", "चलने दो") to {},
+                "🎯", t("You hit {0} today.", limit),
+                t("Lock reels for today?"),
+                t("Lock reels") to { lockUntil(LockManager.nextMidnightMs()) },
+                t("Keep scrolling") to {},
                 force = true, isLock = true
             )
             return
@@ -241,10 +241,10 @@ class NudgeManager(
         val streak = BrainPalStore.streak(context)
         if (blocker && streak > 0 && left == 3 && BrainPalStore.firstTimeToday(context, "streak_risk")) {
             show(
-                "🔥", t("Your $streak-day streak", "आपकी $streak दिन की स्ट्रीक"),
-                t("ends at $limit. Only 3 left.", "$limit पे टूट जाएगी। सिर्फ़ 3 बाकी।"),
-                t("Stop here", "यहीं रुको") to { exitReels() },
-                t("Keep scrolling", "चलने दो") to {},
+                "🔥", t("Your {0}-day streak", streak),
+                t("ends at {0}. Only 3 left.", limit),
+                t("Stop here") to { exitReels() },
+                t("Keep scrolling") to {},
                 force = true
             )
             return
@@ -255,10 +255,10 @@ class NudgeManager(
             if (BrainPalStore.firstTimeToday(context, "pace_$id")) {
                 val hour = Calendar.getInstance().get(Calendar.HOUR_OF_DAY)
                 show(
-                    "⚔️", t("$name is on $count.", "$name $count पे है।"),
-                    if (hour >= 22) t("Put it down for the night?", "आज रात के लिए बस?") else t("Take a break?", "थोड़ा ब्रेक लें?"),
-                    t("Stop here", "यहीं रुको") to { exitReels() },
-                    t("Keep scrolling", "चलने दो") to {}
+                    "⚔️", t("{0} is on {1}.", name, count),
+                    if (hour >= 22) t("Put it down for the night?") else t("Take a break?"),
+                    t("Stop here") to { exitReels() },
+                    t("Keep scrolling") to {}
                 )
                 return
             }
@@ -269,10 +269,10 @@ class NudgeManager(
             lastSkimNudgeMs = now
             val secs = ((now - recentReelTimes.first()) / 1000).coerceAtLeast(1)
             show(
-                "⚡", t("10 reels in $secs seconds.", "$secs सेकंड में 10 रील्स।"),
-                t("You're not even watching.", "आप देख भी नहीं रहे।"),
-                t("Stop here", "यहीं रुको") to { exitReels() },
-                t("Keep scrolling", "चलने दो") to {}
+                "⚡", t("10 reels in {0} seconds.", secs),
+                t("You're not even watching."),
+                t("Stop here") to { exitReels() },
+                t("Keep scrolling") to {}
             )
             return
         }
@@ -281,10 +281,10 @@ class NudgeManager(
         if (!longSittingShown && sessionStartMs > 0 && now - sessionStartMs >= 20 * 60_000L) {
             longSittingShown = true
             show(
-                "🪑", t("20 minutes non-stop.", "20 मिनट से लगातार।"),
-                t("Take a break?", "थोड़ा ब्रेक लें?"),
-                t("Lock reels 1 hour", "1 घंटा लॉक") to { lockUntil(now + 3_600_000L) },
-                t("Keep scrolling", "चलने दो") to {},
+                "🪑", t("20 minutes non-stop."),
+                t("Take a break?"),
+                t("Lock reels 1 hour") to { lockUntil(now + 3_600_000L) },
+                t("Keep scrolling") to {},
                 isLock = true
             )
         }
@@ -317,14 +317,8 @@ class NudgeManager(
         onLockStarted()
     }
 
-    /** Locks are a Pro feature only when the admin setting says so (saved by the Flutter app). */
-    private fun lockNeedsPro(): Boolean {
-        val p = BrainPalStore.prefs(context)
-        if (!BrainPalStore.getBool(p, "flutter.locks_need_pro", false)) return false
-        val pro = BrainPalStore.getBool(p, "flutter.has_pro_subscription", false) ||
-            BrainPalStore.getLong(p, "flutter.pro_until", 0L) > System.currentTimeMillis()
-        return !pro
-    }
+    /** Locks are Pro only: a free user sees "Lock reels  Pro" and gets the Pro screen. */
+    private fun lockNeedsPro(): Boolean = !LockManager.isPro(context)
 
     /** Opens BrainPal on a screen (e.g. "paywall"). */
     private fun openApp(route: String) {
@@ -507,6 +501,11 @@ class NudgeManager(
 
     fun dismiss() {
         main.post { dismissNow() }
+    }
+
+    /** Notification shade / quick settings pulled down: hide the card, show it again after. */
+    fun setHiddenBySystem(hidden: Boolean) {
+        main.post { cardView?.visibility = if (hidden) View.INVISIBLE else View.VISIBLE }
     }
 
     private fun dismissNow() {

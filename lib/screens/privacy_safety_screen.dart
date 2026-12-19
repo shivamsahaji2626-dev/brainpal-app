@@ -3,6 +3,7 @@ import 'package:google_fonts/google_fonts.dart';
 import '../theme/app_theme.dart';
 import '../widgets/brain_mascot_avatar.dart';
 import 'permission_screen.dart';
+import '../services/auto_tr.dart';
 
 class PrivacySafetyScreen extends StatelessWidget {
   const PrivacySafetyScreen({super.key});
@@ -21,7 +22,7 @@ class PrivacySafetyScreen extends StatelessWidget {
 
               // Headline
               Text(
-                'BrainPal only counts\nreels.',
+                L('ReelBreak only counts\nreels.'),
                 textAlign: TextAlign.center,
                 style: GoogleFonts.outfit(
                   fontSize: 32,
@@ -36,7 +37,7 @@ class PrivacySafetyScreen extends StatelessWidget {
 
               // Subheadline
               Text(
-                'It never reads your bank,\npasswords, or chats.',
+                L('It never reads your bank,\npasswords, or chats.'),
                 textAlign: TextAlign.center,
                 style: GoogleFonts.outfit(
                   fontSize: 24,
@@ -118,7 +119,7 @@ class PrivacySafetyScreen extends StatelessWidget {
                     ),
                   ),
                   child: Text(
-                    'Continue',
+                    L('Continue'),
                     style: GoogleFonts.inter(
                       fontSize: 17,
                       fontWeight: FontWeight.w800,

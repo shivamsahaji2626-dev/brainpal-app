@@ -15,10 +15,10 @@ Future<bool> openDailyLimitScreen(BuildContext context) async {
 
 /// "Daily limit" settings screen, like the real BrainPal app:
 ///  - big number wheel ("360  reels a day"), Save + Not now
-///  - can be changed ANY time
-///  - lower (or the same) limit -> "Starts today."
-///  - higher limit -> "Changes start tomorrow." (so it can't be used to escape
-///    today's lock). A waiting change is shown as "From tomorrow: N a day."
+///  - can be changed ANY time and works right away ("Starts today.")
+///  - only when today's limit is already reached, a HIGHER limit waits:
+///    "Changes start tomorrow." (so it can't be used to escape today's lock).
+///    A waiting change is shown as "From tomorrow: N a day."
 class DailyLimitScreen extends StatefulWidget {
   const DailyLimitScreen({super.key});
 
@@ -59,7 +59,8 @@ class _DailyLimitScreenState extends State<DailyLimitScreen> {
     super.dispose();
   }
 
-  bool get _startsTomorrow => _selected > _current;
+  // Bigger limit after today's limit is already reached -> from tomorrow. Else today.
+  bool get _startsTomorrow => storage.limitChangeWaitsForTomorrow(_selected);
 
   Future<void> _save() async {
     HapticFeedback.mediumImpact();

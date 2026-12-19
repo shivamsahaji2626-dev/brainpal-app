@@ -1,3 +1,5 @@
+import java.io.FileInputStream
+import java.util.Properties
 import org.jetbrains.kotlin.gradle.dsl.JvmTarget
 
 plugins {
@@ -10,15 +12,35 @@ plugins {
 // Firebase is switched on only when you put google-services.json in android/app/
 // (Firebase Console -> Project settings -> Your apps -> Android). Without the file
 // the app builds and runs normally, just without push / analytics / crash reports.
-if (file("google-services.json").exists()) {
+// The file must also be made for THIS app's package (com.lhkmedia.reelbreak); an old file
+// for another package is skipped (with a warning) instead of failing the build.
+val googleServicesFile = file("google-services.json")
+val googleServicesOk = googleServicesFile.exists() &&
+    googleServicesFile.readText().contains("\"com.lhkmedia.reelbreak\"")
+if (googleServicesFile.exists() && !googleServicesOk) {
+    logger.warn("google-services.json is not for com.lhkmedia.reelbreak: building WITHOUT Firebase. " +
+        "Download the new file from Firebase Console (Add app -> Android -> com.lhkmedia.reelbreak).")
+}
+if (googleServicesOk) {
     apply(plugin = "com.google.gms.google-services")
     apply(plugin = "com.google.firebase.crashlytics")
 }
 
+// Release signing for Google Play: the upload key's details live in android/key.properties
+// (never put that file or the .jks on GitHub; android/.gitignore already skips them).
+// Without key.properties, release builds fall back to the debug key (fine for testing on
+// your own phone, but Play will refuse that file).
+val keystoreProperties = Properties().apply {
+    val f = rootProject.file("key.properties")
+    if (f.exists()) FileInputStream(f).use { load(it) }
+}
+val hasReleaseKey = keystoreProperties.getProperty("storeFile") != null
+
 // AGP 9: configure through ApplicationExtension (the old `android { }` accessor is deprecated)
 configure<com.android.build.api.dsl.ApplicationExtension> {
     namespace = "com.brainpal.app.brainpal"
-    compileSdk = flutter.compileSdkVersion
+    // Google Play requires new apps and updates to target Android 16 (API 36).
+    compileSdk = maxOf(flutter.compileSdkVersion, 36)
     ndkVersion = flutter.ndkVersion
 
     compileOptions {
@@ -27,17 +49,28 @@ configure<com.android.build.api.dsl.ApplicationExtension> {
     }
 
     defaultConfig {
-        applicationId = "com.brainpal.app.brainpal"
+        // Play Store ID (permanent once uploaded). namespace / Kotlin package stay as they are.
+        applicationId = "com.lhkmedia.reelbreak"
         minSdk = flutter.minSdkVersion
-        targetSdk = flutter.targetSdkVersion
+        targetSdk = maxOf(flutter.targetSdkVersion, 36)
         versionCode = flutter.versionCode
         versionName = flutter.versionName
     }
 
+    signingConfigs {
+        if (hasReleaseKey) {
+            create("release") {
+                keyAlias = keystoreProperties.getProperty("keyAlias")
+                keyPassword = keystoreProperties.getProperty("keyPassword")
+                storeFile = file(keystoreProperties.getProperty("storeFile"))
+                storePassword = keystoreProperties.getProperty("storePassword")
+            }
+        }
+    }
+
     buildTypes {
         getByName("release") {
-            // Signing with the debug keys for now, so `flutter run --release` works.
-            signingConfig = signingConfigs.getByName("debug")
+            signingConfig = signingConfigs.getByName(if (hasReleaseKey) "release" else "debug")
         }
     }
 }

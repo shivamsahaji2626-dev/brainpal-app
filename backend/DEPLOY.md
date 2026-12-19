@@ -1,4 +1,4 @@
-# BrainPal Backend: Deploy Guide (free)
+# ReelBreak Backend: Deploy Guide (free)
 
 Server: **Node.js + Express**, database: **PostgreSQL**.
 Free setup: **Neon** (database) + **Render** (server). About 15 minutes.
@@ -38,9 +38,9 @@ Render GitHub se code uthata hai.
    |---|---|
    | `DATABASE_URL` | Neon wali connection string |
    | `PUBLIC_URL` | `https://<tumhari-service>.onrender.com` (deploy ke baad jo URL mile) |
-   | `PLAY_STORE_URL` | `https://play.google.com/store/apps/details?id=com.brainpal.app.brainpal` |
+   | `PLAY_STORE_URL` | `https://play.google.com/store/apps/details?id=com.lhkmedia.reelbreak` |
 
-5. **Create Web Service** dabao. 2–3 minute baad URL milega, jaise `https://brainpal-backend.onrender.com`.
+5. **Create Web Service** dabao. 2–3 minute baad URL milega, jaise `https://brainpal-api-6br9.onrender.com`.
 6. Check karo: browser mein `https://<tumhara-url>/health` kholo. Jawab `{"ok":true,...}` aana chahiye.
 7. Agar `PUBLIC_URL` pehle nahi daala tha, to ab daal ke **Manual Deploy** kar do.
 
@@ -60,7 +60,7 @@ Database ki tables server khud bana leta hai, alag se kuch nahi karna.
 `lib/config.dart` kholo aur URL daalo:
 
 ```dart
-const String kBackendUrl = 'https://brainpal-backend.onrender.com';
+const String kBackendUrl = 'https://brainpal-api-6br9.onrender.com';
 ```
 
 Phir chalao:
@@ -73,7 +73,7 @@ flutter run
 ## 5. Test karo (2 phones)
 
 1. **Phone A:** Battle tab kholo, naam daalo, "Start battling" dabao, phir "WhatsApp" se invite bhejo.
-2. **Phone B:** WhatsApp mein link pe tap karo, "Open in BrainPal" dabao, phir "Join battle".
+2. **Phone B:** WhatsApp mein link pe tap karo, "Open in ReelBreak" dabao, phir "Join battle".
    (Ya Battle → "Join with code" mein code daal do.)
 3. Dono phones pe kuch reels dekho. 1–2 minute mein dono ke leaderboard mein dono ke counts dikh jaayenge.
 
@@ -82,9 +82,9 @@ flutter run
 ## 6. Google login setup (optional, ~10 minute)
 
 1. https://console.cloud.google.com pe jaao, aur **naya project** banao (ya Firebase wala project chuno).
-2. **APIs & Services → OAuth consent screen**: "External" chuno, app ka naam "BrainPal" aur apna email daalo, phir Save.
+2. **APIs & Services → OAuth consent screen**: "External" chuno, app ka naam "ReelBreak" aur apna email daalo, phir Save.
 3. **APIs & Services → Credentials → Create credentials → OAuth client ID**:
-   - **Android** type banao: package `com.brainpal.app.brainpal`, aur SHA-1 daalo
+   - **Android** type banao: package `com.lhkmedia.reelbreak`, aur SHA-1 daalo
      (`cd android` karke `./gradlew signingReport` chalao, `SHA1:` wali line copy karo).
      Release/Play Store build ke liye uski SHA-1 bhi alag se add karni hogi.
    - Ek **Web application** type bhi banao. Iska **Client ID** copy karo (`...apps.googleusercontent.com`).
@@ -97,23 +97,23 @@ flutter run
 ## 7. Pro subscription (Google Play Billing)
 
 1. Play Console → app → **Monetize → Products → Subscriptions** → do subscription banao:
-   - `brainpal_pro_monthly` (monthly)
-   - `brainpal_pro_yearly` (yearly)
+   - `reelbreak_pro_monthly` (monthly)
+   - `reelbreak_pro_yearly` (yearly)
    Har ek me ek base plan add karo, price set karo aur **Activate** karo.
 2. App ko kam se kam **Internal testing** track pe upload karo (billing sirf Play se install hui app me chalti hai). Apne Gmail ko **License testing** me daalo taaki test payment free ho.
 3. Server pe payment verify karne ke liye (recommended):
    - Google Cloud Console → **Service account** banao → JSON key download karo.
    - Play Console → **Users and permissions** → us service account ka email invite karo → "View financial data" + "Manage orders and subscriptions" do.
-   - Render pe env daalo: `GOOGLE_SERVICE_ACCOUNT_JSON` = poori JSON file ka text, `ANDROID_PACKAGE` = `com.brainpal.app.brainpal`, `PRO_PRODUCT_IDS` = `brainpal_pro_monthly,brainpal_pro_yearly`.
+   - Render pe env daalo: `GOOGLE_SERVICE_ACCOUNT_JSON` = poori JSON file ka text, `ANDROID_PACKAGE` = `com.lhkmedia.reelbreak`, `PRO_PRODUCT_IDS` = `reelbreak_pro_monthly,reelbreak_pro_yearly`.
    - Ye na ho to app Play ke result pe bharosa karke Pro de deti hai (kaam chalega, par kam safe).
 4. **Free trial (optional):** subscription → base plan → **Add offer** → "Free trial" (jaise 3 din). App khud "Start 3-day free trial" dikhayegi, aur trial khatam hone se 1 din pehle notification aayega.
 5. **Discount offer (optional):** base plan → **Add offer** → discounted price, aur offer pe tag `discount` lagao. Special offer screen wahi asli discount dikhayegi aur usi price pe bechegi.
-6. **Pay once (UPI, bina AutoPay):** Monetize → **In-app products** → product ID `brainpal_pro_pass` (one-time). Har purchase pe 30 din Pro milta hai. Server pe dobara gin-ne se bachne ke liye ye bhi service account se check hota hai.
+6. **Pay once (UPI, bina AutoPay):** Monetize → **In-app products** → product ID `reelbreak_pro_pass` (one-time). Har purchase pe 30 din Pro milta hai. Server pe dobara gin-ne se bachne ke liye ye bhi service account se check hota hai.
 7. Abhi `lib/config.dart` me `kRequireProForLocks = false` hai — matlab lock free hai. Jab Pro lock ke liye zaroori karna ho tab `true` karo.
 
 ## 8. Firebase (push notifications, analytics, crash reports)
 
-1. https://console.firebase.google.com → **Add project** → Android app add karo, package `com.brainpal.app.brainpal`.
+1. https://console.firebase.google.com → **Add project** → Android app add karo, package `com.lhkmedia.reelbreak`.
 2. `google-services.json` download karke `android/app/` me rakho. (File na ho to app bina Firebase ke chalti hai — push/analytics/crash bas band rehte hain.)
 3. Firebase → **Crashlytics** aur **Analytics** enable karo.
 4. Server se push bhejne ke liye: Render env me `FIREBASE_PROJECT_ID` = project id. Wahi service account (section 7) use hota hai — Google Cloud me use **Firebase Cloud Messaging API Admin** role do.
@@ -151,7 +151,7 @@ Browser me kholo: http://localhost:8080/admin → username kuch bhi, password `a
 3. Admin dashboard → **App settings → Play Integrity**:
    - **Off** – kuch check nahi.
    - **Only count** (default) – Overview me "Not from Play / rooted" ginti dikhegi, user ko kuch nahi hota.
-   - **Block** – jo copy Play Store se nahi aayi, usme "Get BrainPal from Play Store" box aayega.
+   - **Block** – jo copy Play Store se nahi aayi, usme "Get ReelBreak from Play Store" box aayega.
    USB se test karte waqt "Block" mat lagana, warna aapki apni test copy bhi rukegi.
 
 ## Dhyan rakhne wali baatein
@@ -199,7 +199,7 @@ DATABASE_URL=postgres://... PUBLIC_URL=http://localhost:8080 npm start
 ## 12. UPI payments with Razorpay (QR, UPI apps, "Ask Parent to Scan & Pay")
 
 How it works: in India Google allows **User Choice Billing**. When a user buys Pro,
-Google shows a choice screen: *Google Play* or *BrainPal UPI*. If they pick UPI, the app
+Google shows a choice screen: *Google Play* or *ReelBreak UPI*. If they pick UPI, the app
 opens our Razorpay checkout (UPI app / QR / share link). After payment the server adds
 the Pro days and reports the sale to Google (Google still takes a fee, 4% lower).
 

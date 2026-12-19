@@ -13,6 +13,7 @@ import '../theme/app_theme.dart';
 import '../widgets/brain_mascot_avatar.dart';
 import '../widgets/ui_kit.dart';
 import 'special_offer_screen.dart';
+import '../services/remote_settings.dart';
 
 /// Shows the post-setup gift once (after the first setup), like the real app:
 /// "You've earned a gift for taking the first step!" -> tap one of 3 gift boxes ->
@@ -21,6 +22,7 @@ import 'special_offer_screen.dart';
 Future<void> maybeShowSetupGift(BuildContext context) async {
   final prefs = await SharedPreferences.getInstance();
   if (prefs.getBool('setup_gift_shown') == true) return;
+  if (!RemoteSettings.instance.paymentsOn.value) return; // payments off in the admin dashboard
   if (StorageService.instance.isPro || !StorageService.instance.isOnboardingCompleted) return;
   final billing = BillingService.instance;
   await billing.init();

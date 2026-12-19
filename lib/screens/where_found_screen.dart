@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 import '../theme/app_theme.dart';
 import '../services/backend_service.dart';
+import '../services/auto_tr.dart';
 
 /// "Where did you find BrainPal?" (+ optional creator code), then goes to [next].
 class WhereFoundScreen extends StatefulWidget {
@@ -63,9 +64,9 @@ class _WhereFoundScreenState extends State<WhereFoundScreen> {
             children: [
               Align(
                 alignment: Alignment.centerRight,
-                child: TextButton(onPressed: _go, child: const Text('Skip')),
+                child: TextButton(onPressed: _go, child: Text(L('Skip'))),
               ),
-              Text('Where did you find BrainPal?',
+              Text(L('Where did you find ReelBreak?'),
                   style: GoogleFonts.outfit(fontSize: 28, fontWeight: FontWeight.w800, color: Colors.white)),
               const SizedBox(height: 20),
               Expanded(
@@ -84,7 +85,7 @@ class _WhereFoundScreenState extends State<WhereFoundScreen> {
                               borderRadius: BorderRadius.circular(18),
                               border: Border.all(color: sel ? AppTheme.primaryPeach : AppTheme.surfaceBorder, width: sel ? 2 : 1),
                             ),
-                            child: Text(e.value,
+                            child: Text(L(e.value),
                                 style: GoogleFonts.inter(fontSize: 16, fontWeight: FontWeight.w700, color: Colors.white)),
                           ),
                         ),
@@ -96,7 +97,7 @@ class _WhereFoundScreenState extends State<WhereFoundScreen> {
                         maxLength: 30,
                         style: const TextStyle(color: Colors.white),
                         decoration: InputDecoration(
-                          hintText: 'Creator\'s name or code (optional)',
+                          hintText: L('Creator\'s name or code (optional)'),
                           hintStyle: const TextStyle(color: AppTheme.textSubtle),
                           filled: true,
                           fillColor: AppTheme.surface,
@@ -116,7 +117,7 @@ class _WhereFoundScreenState extends State<WhereFoundScreen> {
                     padding: const EdgeInsets.symmetric(vertical: 16),
                     shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(28)),
                   ),
-                  child: Text('Continue', style: GoogleFonts.inter(fontSize: 16, fontWeight: FontWeight.w800)),
+                  child: Text(L('Continue'), style: GoogleFonts.inter(fontSize: 16, fontWeight: FontWeight.w800)),
                 ),
               ),
             ],

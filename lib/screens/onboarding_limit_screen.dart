@@ -3,6 +3,7 @@ import 'package:google_fonts/google_fonts.dart';
 import '../theme/app_theme.dart';
 import '../services/storage_service.dart';
 import 'create_account_screen.dart';
+import '../services/auto_tr.dart';
 
 class OnboardingLimitScreen extends StatefulWidget {
   const OnboardingLimitScreen({super.key});
@@ -33,7 +34,7 @@ class _OnboardingLimitScreenState extends State<OnboardingLimitScreen> {
 
               // Title: Reels cost you
               Text(
-                'Reels cost you',
+                L('Reels cost you'),
                 style: GoogleFonts.outfit(
                   fontSize: 32,
                   fontWeight: FontWeight.w800,
@@ -76,7 +77,7 @@ class _OnboardingLimitScreenState extends State<OnboardingLimitScreen> {
                     ),
                     const SizedBox(height: 6),
                     Text(
-                      'of your time, every year',
+                      L('of your time, every year'),
                       style: GoogleFonts.inter(
                         fontSize: 15,
                         fontWeight: FontWeight.w600,
@@ -99,7 +100,7 @@ class _OnboardingLimitScreenState extends State<OnboardingLimitScreen> {
                     color: AppTheme.textWhite.withValues(alpha: 0.9),
                   ),
                   children: [
-                    const TextSpan(text: 'You scroll '),
+                    TextSpan(text: L('You scroll ')),
                     TextSpan(
                       text: '5x ',
                       style: GoogleFonts.inter(
@@ -107,7 +108,7 @@ class _OnboardingLimitScreenState extends State<OnboardingLimitScreen> {
                         color: const Color(0xFFFF9548),
                       ),
                     ),
-                    const TextSpan(text: 'more than BrainPal users'),
+                    TextSpan(text: L('more than ReelBreak users')),
                   ],
                 ),
               ),
@@ -116,7 +117,7 @@ class _OnboardingLimitScreenState extends State<OnboardingLimitScreen> {
 
               // "Your limit from today"
               Text(
-                'Your limit from today',
+                L('Your limit from today'),
                 style: GoogleFonts.outfit(
                   fontSize: 24,
                   fontWeight: FontWeight.w800,
@@ -178,7 +179,7 @@ class _OnboardingLimitScreenState extends State<OnboardingLimitScreen> {
               const SizedBox(height: 10),
 
               Text(
-                'reels a day',
+                L('reels a day'),
                 style: GoogleFonts.inter(
                   fontSize: 14,
                   color: AppTheme.textGrey,
@@ -219,7 +220,7 @@ class _OnboardingLimitScreenState extends State<OnboardingLimitScreen> {
                     ),
                   ),
                   child: Text(
-                    'Start my plan',
+                    L('Start my plan'),
                     style: GoogleFonts.inter(
                       fontSize: 17,
                       fontWeight: FontWeight.w800,

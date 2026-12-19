@@ -24,8 +24,8 @@ class BootReceiver : BroadcastReceiver() {
             val hi = BrainPalStore.language(app) == "hi"
             Notifier.show(
                 app, Notifier.ID_RESTARTED, Notifier.CH_SETUP,
-                if (hi) "फ़ोन रीस्टार्ट हुआ" else "Your phone restarted",
-                if (hi) "एक बार टैप करें ताकि BrainPal फिर से गिनती करे।" else "Tap once so BrainPal counts again.",
+                NativeTr.s(app, "Your phone restarted"),
+                NativeTr.s(app, "Tap once so ReelBreak counts again."),
                 contentIntent = Notifier.openAccessibilityIntent(app, Notifier.ID_RESTARTED)
             )
             FallbackCounterService.startIfNeeded(app)

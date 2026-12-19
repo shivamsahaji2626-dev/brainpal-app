@@ -6,6 +6,9 @@ import '../widgets/brain_mascot_avatar.dart';
 import 'before_you_go_screen.dart';
 import 'where_found_screen.dart';
 import '../services/backend_service.dart';
+import '../services/auto_tr.dart';
+import '../services/remote_settings.dart';
+import 'privacy_safety_screen.dart';
 
 class CreateAccountScreen extends StatefulWidget {
   const CreateAccountScreen({super.key});
@@ -22,7 +25,11 @@ class _CreateAccountScreenState extends State<CreateAccountScreen> {
     Navigator.push(
       context,
       PageRouteBuilder(
-        pageBuilder: (context, anim, secAnim) => const WhereFoundScreen(next: BeforeYouGoScreen()),
+        // "Before you go" is the 70% gift / offer page: skipped while payments are off.
+        pageBuilder: (context, anim, secAnim) => WhereFoundScreen(
+            next: RemoteSettings.instance.paymentsOn.value
+                ? const BeforeYouGoScreen()
+                : const PrivacySafetyScreen()),
         transitionsBuilder: (context, anim, secAnim, child) =>
             FadeTransition(opacity: anim, child: child),
       ),
@@ -41,7 +48,7 @@ class _CreateAccountScreenState extends State<CreateAccountScreen> {
         await storage.saveUserProfile(name: backend.myName.value, email: backend.googleEmail.value);
         if (!context.mounted) return;
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text(restored ? 'Welcome back! Progress restored.' : 'You have successfully logged in')),
+          SnackBar(content: Text(restored ? L('Welcome back! Progress restored.') : L('You have successfully logged in'))),
         );
         _proceed(context);
       } on BackendException catch (e) {
@@ -69,7 +76,7 @@ class _CreateAccountScreenState extends State<CreateAccountScreen> {
         return StatefulBuilder(
           builder: (context, setSheetState) {
             final savedEmail = storage.userEmail.value;
-            final savedName = storage.userName.value.isNotEmpty ? storage.userName.value : 'Google Account';
+            final savedName = storage.userName.value.isNotEmpty ? storage.userName.value : L('Google Account');
 
             return Padding(
               padding: EdgeInsets.only(
@@ -102,7 +109,7 @@ class _CreateAccountScreenState extends State<CreateAccountScreen> {
                         const _GoogleLogo4Color(size: 24),
                         const SizedBox(width: 10),
                         Text(
-                          'Sign in with Google',
+                          L('Sign in with Google'),
                           style: GoogleFonts.inter(
                             fontSize: 18,
                             fontWeight: FontWeight.w700,
@@ -113,7 +120,7 @@ class _CreateAccountScreenState extends State<CreateAccountScreen> {
                     ),
                     const SizedBox(height: 6),
                     Text(
-                      'Enter your Google account to save BrainPal progress',
+                      L('Enter your Google account to save ReelBreak progress'),
                       textAlign: TextAlign.center,
                       style: GoogleFonts.inter(fontSize: 13, color: AppTheme.textGrey),
                     ),
@@ -191,7 +198,7 @@ class _CreateAccountScreenState extends State<CreateAccountScreen> {
                       decoration: InputDecoration(
                         filled: true,
                         fillColor: const Color(0xFF28282E),
-                        hintText: 'Enter your email (e.g. name@gmail.com)',
+                        hintText: L('Enter your email (e.g. name@gmail.com)'),
                         hintStyle: GoogleFonts.inter(color: AppTheme.textGrey, fontSize: 14),
                         prefixIcon: const Icon(Icons.email_outlined, color: AppTheme.textGrey, size: 20),
                         contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
@@ -228,7 +235,7 @@ class _CreateAccountScreenState extends State<CreateAccountScreen> {
                           final email = emailController.text.trim();
                           if (email.isEmpty || !email.contains('@') || !email.contains('.')) {
                             setSheetState(() {
-                              errorMessage = 'Please enter a valid email address';
+                              errorMessage = L('Please enter a valid email address');
                             });
                             return;
                           }
@@ -257,7 +264,7 @@ class _CreateAccountScreenState extends State<CreateAccountScreen> {
                           elevation: 0,
                         ),
                         child: Text(
-                          'Continue with this Email',
+                          L('Continue with this Email'),
                           style: GoogleFonts.inter(
                             fontSize: 15,
                             fontWeight: FontWeight.w700,
@@ -288,7 +295,7 @@ class _CreateAccountScreenState extends State<CreateAccountScreen> {
               Align(
                 alignment: Alignment.topRight,
                 child: Text(
-                  'Need Help?',
+                  L('Need Help?'),
                   style: GoogleFonts.inter(
                     fontSize: 14,
                     fontWeight: FontWeight.w600,
@@ -311,7 +318,7 @@ class _CreateAccountScreenState extends State<CreateAccountScreen> {
 
               // Headline
               Text(
-                'Create an account\nto save your progress',
+                L('Create an account\nto save your progress'),
                 textAlign: TextAlign.center,
                 style: GoogleFonts.outfit(
                   fontSize: 32,
@@ -351,7 +358,7 @@ class _CreateAccountScreenState extends State<CreateAccountScreen> {
                           mainAxisAlignment: MainAxisAlignment.center,
                           children: [
                             Text(
-                              'Continue With Google',
+                              L('Continue With Google'),
                               style: GoogleFonts.inter(
                                 fontSize: 16,
                                 fontWeight: FontWeight.w700,
@@ -383,7 +390,7 @@ class _CreateAccountScreenState extends State<CreateAccountScreen> {
                     ),
                   ),
                   child: Text(
-                    'Skip And Continue',
+                    L('Skip And Continue'),
                     style: GoogleFonts.inter(
                       fontSize: 16,
                       fontWeight: FontWeight.w700,
@@ -405,9 +412,9 @@ class _CreateAccountScreenState extends State<CreateAccountScreen> {
                     height: 1.4,
                   ),
                   children: [
-                    const TextSpan(text: 'By continuing, you have read and agree to our\n'),
+                    TextSpan(text: L('By continuing, you have read and agree to our\n')),
                     TextSpan(
-                      text: 'Privacy Policy',
+                      text: L('Privacy Policy'),
                       style: GoogleFonts.inter(
                         color: AppTheme.textWhite,
                         fontWeight: FontWeight.w600,

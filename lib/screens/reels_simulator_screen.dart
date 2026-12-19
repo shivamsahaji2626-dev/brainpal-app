@@ -29,7 +29,7 @@ class _ReelsSimulatorScreenState extends State<ReelsSimulatorScreen> {
     },
     {
       'title': 'My brain after 100 reels vs 1 reel 🧠💀',
-      'creator': '@brainpal_official',
+      'creator': '@reelbreak',
       'likes': '389.2K',
       'comments': '8,190',
       'sound': 'Brainrot meme sound',
@@ -142,7 +142,7 @@ class _ReelsSimulatorScreenState extends State<ReelsSimulatorScreen> {
                               SnackBar(
                                 backgroundColor: AppTheme.pillBrown,
                                 content: Text(
-                                  '🧠 BrainPal Live Counter: $count Reels swiped today!',
+                                  '🧠 ReelBreak Live Counter: $count Reels swiped today!',
                                   style: GoogleFonts.inter(fontWeight: FontWeight.bold),
                                 ),
                                 duration: const Duration(seconds: 1),

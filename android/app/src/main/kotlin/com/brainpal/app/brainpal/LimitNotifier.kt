@@ -27,8 +27,8 @@ object LimitNotifier {
                 p.edit().putString("flutter.notified_near_date", today).apply()
                 show(
                     context, ID_NEAR,
-                    "Only ${limit - count} reels left today",
-                    "You've watched $count of your $limit reels. Maybe stop here? 🧠"
+                    NativeTr.s(context, "Only {0} reels left today", limit - count),
+                    NativeTr.s(context, "You've watched {0} of your {1} reels. Maybe stop here? 🧠", count, limit)
                 )
             }
 
@@ -36,8 +36,8 @@ object LimitNotifier {
                 p.edit().putString("flutter.notified_limit_date", today).apply()
                 show(
                     context, ID_LIMIT,
-                    "Daily limit reached 🔒",
-                    "You watched $limit reels today. Reels stay locked till midnight."
+                    NativeTr.s(context, "Daily limit reached 🔒"),
+                    NativeTr.s(context, "You watched {0} reels today. Reels stay locked till midnight.", limit)
                 )
             }
         } catch (_: Exception) {

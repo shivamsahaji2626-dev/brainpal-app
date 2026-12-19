@@ -5,6 +5,7 @@ import '../theme/app_theme.dart';
 import '../services/native_bridge_service.dart';
 import '../widgets/brain_mascot_avatar.dart';
 import 'main_layout.dart';
+import '../services/auto_tr.dart';
 
 class OpenInstagramScreen extends StatefulWidget {
   const OpenInstagramScreen({super.key});
@@ -112,15 +113,15 @@ class _OpenInstagramScreenState extends State<OpenInstagramScreen>
                         letterSpacing: -0.8,
                         height: 1.15,
                       ),
-                      children: const [
-                        TextSpan(text: 'Open '),
+                      children: [
+                        TextSpan(text: L('Open ')),
                         TextSpan(
-                          text: 'Instagram.',
+                          text: L('Instagram.'),
                           style: TextStyle(
                             color: Color(0xFFFF9E3D), // Vibrant warm Instagram peach/gold
                           ),
                         ),
-                        TextSpan(text: '\nGet roasted.'),
+                        TextSpan(text: L('\nGet roasted.')),
                       ],
                     ),
                   ),
@@ -128,7 +129,7 @@ class _OpenInstagramScreenState extends State<OpenInstagramScreen>
                   const SizedBox(height: 12),
 
                   Text(
-                    'Watch reels while BrainPal tracks your doomscroll in real time with the live floating pill.',
+                    L('Watch reels while ReelBreak tracks your doomscroll in real time with the live floating pill.'),
                     textAlign: TextAlign.center,
                     style: GoogleFonts.inter(
                       fontSize: 14,
@@ -192,7 +193,7 @@ class _OpenInstagramScreenState extends State<OpenInstagramScreen>
                               ),
                               const SizedBox(width: 8),
                               Text(
-                                'READY TO TRACK',
+                                L('READY TO TRACK'),
                                 style: GoogleFonts.inter(
                                   fontSize: 11,
                                   fontWeight: FontWeight.w800,
@@ -294,7 +295,7 @@ class _OpenInstagramScreenState extends State<OpenInstagramScreen>
                               ),
                               const SizedBox(width: 12),
                               Text(
-                                'Opening Reels...',
+                                L('Opening Reels...'),
                                 style: GoogleFonts.inter(
                                   fontSize: 16,
                                   fontWeight: FontWeight.w800,
@@ -303,7 +304,7 @@ class _OpenInstagramScreenState extends State<OpenInstagramScreen>
                               ),
                             ] else ...[
                               Text(
-                                'Open Instagram',
+                                L('Open Instagram'),
                                 style: GoogleFonts.inter(
                                   fontSize: 16,
                                   fontWeight: FontWeight.w800,
@@ -332,7 +333,7 @@ class _OpenInstagramScreenState extends State<OpenInstagramScreen>
                       foregroundColor: AppTheme.textGrey,
                     ),
                     child: Text(
-                      'Go to Dashboard',
+                      L('Go to Dashboard'),
                       style: GoogleFonts.inter(
                         fontSize: 14,
                         fontWeight: FontWeight.w600,

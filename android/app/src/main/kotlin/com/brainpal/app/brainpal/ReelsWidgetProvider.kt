@@ -54,13 +54,13 @@ class ReelsWidgetProvider : AppWidgetProvider() {
             val left = limit - count
             val firstUse = BrainPalStore.getString(p, "flutter.first_use_date", "")
             return when {
-                locked && limit in 1..count -> "Back tomorrow"
-                streak == 0 && BrainPalStore.getBool(p, "flutter.streak_repairable", false) -> "Streak paused. Open to repair."
-                firstUse.isNotEmpty() && firstUse == BrainPalStore.today() && left >= 0 -> "Day 1. Stay under $limit today."
-                left < 0 -> "Try again tomorrow"
-                streak > 0 && left in 0..5 -> "🔥 $streak-day streak at risk"
-                streak > 0 -> "🔥 $streak-day streak"
-                else -> "Streak starts tonight"
+                locked && limit in 1..count -> NativeTr.s(context, "Back tomorrow")
+                streak == 0 && BrainPalStore.getBool(p, "flutter.streak_repairable", false) -> NativeTr.s(context, "Streak paused. Open to repair.")
+                firstUse.isNotEmpty() && firstUse == BrainPalStore.today() && left >= 0 -> NativeTr.s(context, "Day 1. Stay under {0} today.", limit)
+                left < 0 -> NativeTr.s(context, "Try again tomorrow")
+                streak > 0 && left in 0..5 -> NativeTr.s(context, "🔥 {0}-day streak at risk", streak)
+                streak > 0 -> NativeTr.s(context, "🔥 {0}-day streak", streak)
+                else -> NativeTr.s(context, "Streak starts tonight")
             }
         }
 
@@ -73,22 +73,22 @@ class ReelsWidgetProvider : AppWidgetProvider() {
 
             val fraction = if (limit > 0) count.toFloat() / limit else 0f
             val status = when {
-                lock.locked && lock.kind == LockManager.KIND_NIGHT -> "Night lock on 🌙"
-                lock.locked && lock.kind == LockManager.KIND_COOLDOWN -> "Short break ⏳"
-                lock.locked -> "Reels locked 🔒"
-                count == 0 -> "Fresh brain! ✨"
-                fraction < 0.4f -> "Looking good 💪"
-                fraction < 0.7f -> "Halfway there 👀"
-                count < limit -> "Pause here? ✋"
-                else -> "Take a break? 😵"
+                lock.locked && lock.kind == LockManager.KIND_NIGHT -> NativeTr.s(context, "Night lock on 🌙")
+                lock.locked && lock.kind == LockManager.KIND_COOLDOWN -> NativeTr.s(context, "Short break ⏳")
+                lock.locked -> NativeTr.s(context, "Reels locked 🔒")
+                count == 0 -> NativeTr.s(context, "Fresh brain! ✨")
+                fraction < 0.4f -> NativeTr.s(context, "Looking good 💪")
+                fraction < 0.7f -> NativeTr.s(context, "Halfway there 👀")
+                count < limit -> NativeTr.s(context, "Pause here? ✋")
+                else -> NativeTr.s(context, "Take a break? 😵")
             }
             val left = limit - count
             // Top line (under "80 / 200"): how many are left, or the lock
             val topLine = when {
                 lock.locked -> status
-                left > 0 -> "$left left today"
-                left == 0 -> "Limit reached"
-                else -> "${-left} over today"
+                left > 0 -> NativeTr.s(context, "{0} left today", left)
+                left == 0 -> NativeTr.s(context, "Limit reached")
+                else -> NativeTr.s(context, "{0} over today", -left)
             }
             // Bottom-left note: mood line + streak
             val note = streakNote(context, count, limit, streak, lock.locked)
@@ -161,11 +161,11 @@ class ReelsWideWidgetProvider : AppWidgetProvider() {
             val fraction = if (limit > 0) count.toFloat() / limit else 0f
             val left = limit - count
             val status = when {
-                lock.locked && lock.kind == LockManager.KIND_NIGHT -> "Night lock on 🌙"
-                lock.locked -> "Reels locked 🔒"
-                left > 0 -> "$left left today"
-                left == 0 -> "Limit reached"
-                else -> "${-left} over today"
+                lock.locked && lock.kind == LockManager.KIND_NIGHT -> NativeTr.s(context, "Night lock on 🌙")
+                lock.locked -> NativeTr.s(context, "Reels locked 🔒")
+                left > 0 -> NativeTr.s(context, "{0} left today", left)
+                left == 0 -> NativeTr.s(context, "Limit reached")
+                else -> NativeTr.s(context, "{0} over today", -left)
             }
             val today = BrainPalStore.today()
             val apps = APP_LABELS
@@ -185,10 +185,11 @@ class ReelsWideWidgetProvider : AppWidgetProvider() {
             else MascotArt.moodFor(count, limit)
             return RemoteViews(context.packageName, R.layout.widget_reels_wide).apply {
                 setInt(R.id.wide_root, "setBackgroundResource", bg)
+                setTextViewText(R.id.wide_title, NativeTr.s(context, "Reels today"))
                 setTextViewText(R.id.wide_count, "$count / $limit")
                 setProgressBar(R.id.wide_progress, 100, (fraction * 100).toInt().coerceIn(0, 100), false)
                 setTextViewText(R.id.wide_status, status)
-                setTextViewText(R.id.wide_apps, if (apps.isEmpty()) "No reels yet today" else apps)
+                setTextViewText(R.id.wide_apps, if (apps.isEmpty()) NativeTr.s(context, "No reels yet today") else apps)
                 setTextViewText(R.id.wide_streak, ReelsWidgetProvider.streakNote(context, count, limit, streak, lock.locked))
                 setImageViewBitmap(R.id.wide_mascot, MascotArt.bitmap(320, mood))
                 setOnClickPendingIntent(R.id.wide_root, ReelsWidgetProvider.launchIntent(context, 8))

@@ -34,7 +34,7 @@ class PushService {
         final n = m.notification;
         if (n == null) return;
         NativeBridgeService.instance.showNotification(
-          n.title ?? 'BrainPal',
+          n.title ?? 'ReelBreak',
           n.body ?? '',
           route: m.data['route'] as String?,
         );

@@ -20,8 +20,8 @@ const DAY = 24 * 60 * 60 * 1000;
 /** Fake Google Play: keeps prices in memory so the Prices tab works in the demo. */
 function fakeGoogle() {
   const prices = {
-    brainpal_pro_monthly: [{ basePlanId: 'monthly', period: 'P1M', price: 149 }],
-    brainpal_pro_yearly: [{ basePlanId: 'yearly', period: 'P1Y', price: 799 }],
+    reelbreak_pro_monthly: [{ basePlanId: 'monthly', period: 'P1M', price: 149 }],
+    reelbreak_pro_yearly: [{ basePlanId: 'yearly', period: 'P1Y', price: 799 }],
   };
   return {
     configured: true,
@@ -89,7 +89,7 @@ async function seed(db) {
     await db.query(
       `INSERT INTO purchases (token_hash, user_id, product_id, expiry_ms, created_ms, updated_ms)
        VALUES ($1, $2, $3, $4, $5, $5)`,
-      ['demo-token-' + i, ids[i + 1], yearly ? 'brainpal_pro_yearly' : 'brainpal_pro_monthly', expiry, bought]
+      ['demo-token-' + i, ids[i + 1], yearly ? 'reelbreak_pro_yearly' : 'reelbreak_pro_monthly', expiry, bought]
     );
     if (expiry > now) await db.query('UPDATE users SET pro_until = $1 WHERE id = $2', [expiry, ids[i + 1]]);
   }
@@ -124,7 +124,7 @@ async function main() {
   const port = parseInt(process.env.PORT, 10) || 8080;
   app.listen(port, () => {
     console.log('');
-    console.log('  BrainPal DEMO server is running (sample data, nothing is saved)');
+    console.log('  ReelBreak DEMO server is running (sample data, nothing is saved)');
     console.log(`  Admin dashboard:  http://localhost:${port}/admin`);
     console.log(`  Password:         ${password}   (username: anything)`);
     console.log('  Stop: Ctrl+C');

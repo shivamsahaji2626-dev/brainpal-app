@@ -31,7 +31,7 @@ async function main() {
     razorpayWebhookSecret: process.env.RAZORPAY_WEBHOOK_SECRET,
   });
   const port = parseInt(process.env.PORT, 10) || 8080;
-  app.listen(port, () => console.log(`BrainPal backend listening on :${port}`));
+  app.listen(port, () => console.log(`ReelBreak backend listening on :${port}`));
 }
 
 main().catch((e) => {

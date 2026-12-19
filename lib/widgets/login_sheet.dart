@@ -10,6 +10,7 @@ import '../services/storage_service.dart';
 import '../theme/app_theme.dart';
 import 'brain_mascot_avatar.dart';
 import 'ui_kit.dart';
+import '../services/auto_tr.dart';
 
 /// Why the login sheet is shown. The title changes with it (same as the reference app).
 enum LoginReason { general, saveProgress, invite, acceptBattle, paywall, postPurchase }
@@ -145,11 +146,9 @@ class _LoginSheetState extends State<_LoginSheet> {
       context: context,
       builder: (context) => AlertDialog(
         backgroundColor: AppTheme.card,
-        title: Text('Privacy Policy', style: GoogleFonts.outfit(color: AppTheme.textWhite, fontWeight: FontWeight.w800)),
+        title: Text(L('Privacy Policy'), style: GoogleFonts.outfit(color: AppTheme.textWhite, fontWeight: FontWeight.w800)),
         content: Text(
-          'We use your Google account only to log you in and keep your progress and Pro on every phone. '
-          'We store your name and email. BrainPal never reads your messages or what you watch; '
-          'only your daily reel count is shared with friends you battle.',
+          L('We use your Google account only to log you in and keep your progress and Pro on every phone. We store your name and email. ReelBreak never reads your messages or what you watch; only your daily reel count is shared with friends you battle.'),
           style: GoogleFonts.inter(color: AppTheme.textGrey, height: 1.4),
         ),
         actions: [TextButton(onPressed: () => Navigator.pop(context), child: const Text('OK'))],
@@ -245,7 +244,7 @@ class _LoginSheetState extends State<_LoginSheet> {
               text: '${t('login_privacy')} ',
               children: [
                 TextSpan(
-                  text: 'Privacy Policy',
+                  text: L('Privacy Policy'),
                   style: GoogleFonts.inter(color: AppTheme.primaryPeach, decoration: TextDecoration.underline),
                 ),
               ],

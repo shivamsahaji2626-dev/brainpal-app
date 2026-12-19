@@ -6,6 +6,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import '../config.dart';
 import 'backend_service.dart';
 import 'billing_service.dart';
+import 'storage_service.dart';
 
 /// Settings changed from the admin dashboard (/admin → App settings).
 /// Loaded from the server's /app/config when the app opens; the last values are kept
@@ -13,6 +14,13 @@ import 'billing_service.dart';
 class RemoteSettings {
   static final RemoteSettings instance = RemoteSettings._();
   RemoteSettings._();
+
+  /// Admin "Payments in the app": false = no Pro screen, offers, gift box or UPI anywhere.
+  /// Off until the server says otherwise (first launch, no internet).
+  final ValueNotifier<bool> paymentsOn = ValueNotifier<bool>(false);
+
+  /// While payments are off: 'free' = everyone gets Pro features, 'locked' = "coming soon".
+  String proWhenPaymentsOff = 'free';
 
   /// 'default' (use config.dart), 'on', 'off'
   String requireProForLocks = 'default';
@@ -29,18 +37,15 @@ class RemoteSettings {
   List<UpiPlan> upiPlans = const [];
   bool get upiEnabled => upiMode != 'off' && upiPlans.isNotEmpty;
 
-  /// Past days' hour-by-hour chart is Pro only (admin: "Past days hour-by-hour chart").
-  bool pastStatsNeedPro = false;
+  /// Past days' hour-by-hour chart is always Pro only.
+  final bool pastStatsNeedPro = true;
   String _reviewsRaw = '';
 
   /// Short notice on the Today screen ("Diwali offer: 50% off Pro!"). Empty = none.
   final ValueNotifier<String> homeNotice = ValueNotifier<String>('');
 
-  bool get locksNeedPro => switch (requireProForLocks) {
-        'on' => true,
-        'off' => false,
-        _ => kRequireProForLocks,
-      };
+  /// Locks are always Pro only (only people who bought Pro get Pro features).
+  bool get locksNeedPro => true;
 
   bool get yearlyIsBest => bestPlan != 'monthly';
 
@@ -65,6 +70,8 @@ class RemoteSettings {
           'home_notice': saved[5],
           if (saved.length >= 7) 'paywall_reviews': saved[6],
           if (saved.length >= 8) 'past_stats_need_pro': saved[7],
+          if (saved.length >= 10) 'payments': saved[8],
+          if (saved.length >= 10) 'pro_when_payments_off': saved[9],
         });
       }
     } catch (_) {}
@@ -93,6 +100,8 @@ class RemoteSettings {
         homeNotice.value,
         _reviewsRaw,
         pastStatsNeedPro ? 'on' : 'off',
+        paymentsOn.value ? 'on' : 'off',
+        proWhenPaymentsOff,
       ]);
     } catch (_) {}
   }
@@ -108,7 +117,19 @@ class RemoteSettings {
             .where((p) => p.rupees > 0)
             .toList()
         : const [];
-    BillingService.instance.applyUpiMode(upiEnabled ? upiMode : 'off');
+    BillingService.instance.applyUpiMode(upiEnabled && paymentsOn.value ? upiMode : 'off');
+  }
+
+  /// Gives everyone the Pro features while payments are off (if the admin chose "free"),
+  /// and tells the native side (locks, floating card) the same.
+  void _applyPayments() {
+    final free = !paymentsOn.value && proWhenPaymentsOff == 'free';
+    StorageService.instance.freePro.value = free;
+    BillingService.instance.applyUpiMode(paymentsOn.value && upiEnabled ? upiMode : 'off');
+    SharedPreferences.getInstance().then((p) async {
+      await p.setBool('free_pro', free);
+      await p.setBool('payments_on', paymentsOn.value);
+    }).catchError((_) {});
   }
 
   void _apply(Map<String, String> m) {
@@ -120,7 +141,10 @@ class RemoteSettings {
     homeNotice.value = (m['home_notice'] ?? homeNotice.value).trim();
     _reviewsRaw = m['paywall_reviews'] ?? _reviewsRaw;
     reviews = PaywallReview.parse(_reviewsRaw);
-    if (m['past_stats_need_pro'] != null) pastStatsNeedPro = m['past_stats_need_pro'] == 'on';
+    if (m.containsKey('payments')) paymentsOn.value = m['payments'] == 'on';
+    final when = m['pro_when_payments_off'];
+    if (when == 'free' || when == 'locked') proWhenPaymentsOff = when!;
+    _applyPayments();
     // The floating "Lock reels" card (native) shows a Pro chip / opens the paywall from this.
     SharedPreferences.getInstance().then((p) => p.setBool('locks_need_pro', locksNeedPro)).catchError((_) => true);
   }

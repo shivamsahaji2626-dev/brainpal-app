@@ -8,7 +8,6 @@
     <uses-permission android:name="android.permission.SYSTEM_ALERT_WINDOW" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
-    <uses-permission android:name="android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS" />
     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_SPECIAL_USE" />
     <uses-permission android:name="android.permission.NFC" />
@@ -19,7 +18,7 @@
         tools:ignore="ProtectedPermissions" />
 
     <application
-        android:label="BrainPal"
+        android:label="ReelBreak"
         android:name="${applicationName}"
         android:icon="@mipmap/ic_launcher"
         android:roundIcon="@mipmap/ic_launcher_round"
@@ -49,12 +48,12 @@
                 <action android:name="android.intent.action.MAIN"/>
                 <category android:name="android.intent.category.LAUNCHER"/>
             </intent-filter>
-            <!-- Battle invite links: brainpal://invite/CODE (opened from https://<server>/i/CODE) -->
+            <!-- Battle invite links: reelbreak://invite/CODE (opened from https://<server>/i/CODE) -->
             <intent-filter>
                 <action android:name="android.intent.action.VIEW" />
                 <category android:name="android.intent.category.DEFAULT" />
                 <category android:name="android.intent.category.BROWSABLE" />
-                <data android:scheme="brainpal" android:host="invite" />
+                <data android:scheme="reelbreak" android:host="invite" />
             </intent-filter>
         </activity>
 
@@ -75,7 +74,7 @@
             android:name=".BrainPalAccessibilityService"
             android:permission="android.permission.BIND_ACCESSIBILITY_SERVICE"
             android:exported="true"
-            android:label="BrainPal Reel Counter">
+            android:label="ReelBreak Counter">
             <intent-filter>
                 <action android:name="android.accessibilityservice.AccessibilityService" />
             </intent-filter>
@@ -88,7 +87,7 @@
         <receiver
             android:name=".ReelsWidgetProvider"
             android:exported="true"
-            android:label="BrainPal Reels">
+            android:label="ReelBreak Reels">
             <intent-filter>
                 <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
             </intent-filter>
@@ -112,7 +111,7 @@
         <receiver
             android:name=".BuddyWidgetProvider"
             android:exported="true"
-            android:label="BrainPal Buddy">
+            android:label="ReelBreak Buddy">
             <intent-filter>
                 <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
             </intent-filter>
@@ -124,7 +123,7 @@
         <receiver
             android:name=".BattleWidgetProvider"
             android:exported="true"
-            android:label="BrainPal Battle">
+            android:label="ReelBreak Battle">
             <intent-filter>
                 <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
             </intent-filter>
