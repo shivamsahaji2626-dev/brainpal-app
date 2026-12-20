@@ -134,7 +134,7 @@ class BrainPalAccessibilityService : AccessibilityService() {
     private var reelsSessionStartTime: Long = 0L
 
     // ── Username + settled page + dwell tracking (Instagram) ─────────────────
-    private val REEL_SETTLE_DELAY_MS = 500L  // reel must stay settled this long to count
+    private val REEL_SETTLE_DELAY_MS = 250L  // reel must stay settled this long to count (~0.5 s after the swipe, like YouTube)
     private val SCROLL_QUIET_MS = 220L       // wait until swipe animation finishes settling
     private val REENTRY_DEDUPE_MS = 30 * 60 * 1000L
 

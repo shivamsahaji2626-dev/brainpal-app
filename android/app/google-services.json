@@ -41,6 +41,51 @@
           ]
         }
       }
+    },
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:514174791310:android:d144e9a9991c54e11863df",
+        "android_client_info": {
+          "package_name": "com.lhkmedia.reelbreak"
+        }
+      },
+      "oauth_client": [
+        {
+          "client_id": "514174791310-p8iioh7of0lbcb6f2sq689d74gm2gifm.apps.googleusercontent.com",
+          "client_type": 1,
+          "android_info": {
+            "package_name": "com.lhkmedia.reelbreak",
+            "certificate_hash": "b01b9d421f97d24861d5c7880e95f6d83f357fea"
+          }
+        },
+        {
+          "client_id": "514174791310-ia78mitkg2aiird9hemj7oaqh84q7t9j.apps.googleusercontent.com",
+          "client_type": 1,
+          "android_info": {
+            "package_name": "com.lhkmedia.reelbreak",
+            "certificate_hash": "341c384e7833830d159558370ad4e49025eaf402"
+          }
+        },
+        {
+          "client_id": "514174791310-dai7fm3kdg62bel7embke618kqkmb46l.apps.googleusercontent.com",
+          "client_type": 3
+        }
+      ],
+      "api_key": [
+        {
+          "current_key": "AIzaSyA7lMxgDi86LfSSMv_PbmV7RK6bTAuOsOE"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": [
+            {
+              "client_id": "514174791310-dai7fm3kdg62bel7embke618kqkmb46l.apps.googleusercontent.com",
+              "client_type": 3
+            }
+          ]
+        }
+      }
     }
   ],
   "configuration_version": "1"

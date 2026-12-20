@@ -9,6 +9,8 @@ import '../services/backend_service.dart';
 import '../services/auto_tr.dart';
 import '../services/remote_settings.dart';
 import 'privacy_safety_screen.dart';
+import '../services/native_bridge_service.dart';
+import '../config.dart';
 
 class CreateAccountScreen extends StatefulWidget {
   const CreateAccountScreen({super.key});
@@ -402,8 +404,10 @@ class _CreateAccountScreenState extends State<CreateAccountScreen> {
 
               const SizedBox(height: 24),
 
-              // Footer Privacy Policy
-              RichText(
+              // Footer Privacy Policy (tap = open the full policy)
+              GestureDetector(
+                onTap: () => NativeBridgeService.instance.openUrl(kPrivacyUrl),
+                child: RichText(
                 textAlign: TextAlign.center,
                 text: TextSpan(
                   style: GoogleFonts.inter(
@@ -423,6 +427,7 @@ class _CreateAccountScreenState extends State<CreateAccountScreen> {
                     ),
                   ],
                 ),
+              ),
               ),
 
               const SizedBox(height: 8),

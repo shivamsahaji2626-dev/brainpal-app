@@ -90,29 +90,6 @@ class _OnboardingLimitScreenState extends State<OnboardingLimitScreen> {
 
               const SizedBox(height: 24),
 
-              // "You scroll 5x more than BrainPal users"
-              RichText(
-                textAlign: TextAlign.center,
-                text: TextSpan(
-                  style: GoogleFonts.inter(
-                    fontSize: 16,
-                    fontWeight: FontWeight.w500,
-                    color: AppTheme.textWhite.withValues(alpha: 0.9),
-                  ),
-                  children: [
-                    TextSpan(text: L('You scroll ')),
-                    TextSpan(
-                      text: '5x ',
-                      style: GoogleFonts.inter(
-                        fontWeight: FontWeight.bold,
-                        color: const Color(0xFFFF9548),
-                      ),
-                    ),
-                    TextSpan(text: L('more than ReelBreak users')),
-                  ],
-                ),
-              ),
-
               const Spacer(),
 
               // "Your limit from today"

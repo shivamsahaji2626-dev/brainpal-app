@@ -6,6 +6,7 @@ import '../services/analytics_service.dart';
 import '../services/backend_service.dart';
 import '../services/billing_service.dart';
 import '../services/native_bridge_service.dart';
+import '../config.dart';
 import '../services/storage_service.dart';
 import '../theme/app_theme.dart';
 import 'brain_mascot_avatar.dart';
@@ -141,7 +142,9 @@ class _LoginSheetState extends State<_LoginSheet> {
     }
   }
 
-  void _privacy() {
+  Future<void> _privacy() async {
+    if (await NativeBridgeService.instance.openUrl(kPrivacyUrl)) return;
+    if (!mounted) return;
     showDialog<void>(
       context: context,
       builder: (context) => AlertDialog(

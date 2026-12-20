@@ -1,5 +1,5 @@
 name: brainpal
-description: "A new Flutter project."
+description: "ReelBreak: count and limit your reels."
 # The following line prevents the package from being accidentally published to
 # pub.dev using `flutter pub publish`. This is preferred for private packages.
 publish_to: 'none' # Remove this line if you wish to publish to pub.dev
@@ -72,8 +72,11 @@ flutter:
   # the material Icons class.
   uses-material-design: true
 
+  # Only the images the app uses (unused old files are not shipped).
   assets:
-    - assets/images/
+    - assets/images/pug_blanket.jpg
+    - assets/images/mascot_tired.jpg
+    - assets/images/mascot_happy.jpg
 
   # An image asset can refer to one or more resolution-specific "variants", see
   # https://flutter.dev/to/resolution-aware-images

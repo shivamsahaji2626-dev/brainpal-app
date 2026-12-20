@@ -65,7 +65,10 @@ class ShortsAppTracker(
         /** When these are on screen a sheet (comments, description) is open: don't judge pages. */
         private val SHEET_MARKERS = setOf(
             "add a comment", "add a comment...", "add a comment…", "add a reply", "replies",
-            "description", "top comments", "newest first"
+            "description", "top comments", "newest first",
+            // Facebook comments sheet
+            "write a comment", "write a comment...", "write a comment…", "most relevant",
+            "टिप्पणी लिखें", "टिप्पणी लिखें..."
         )
 
         /** Snapchat chat screen: view IDs (same in every language) ... */
@@ -77,6 +80,9 @@ class ShortsAppTracker(
         private val SNAP_CHAT_WORDS = listOf(
             "send a chat", "send a message", "type a message", "chat with", "चैट भेजें", "मैसेज भेजें"
         )
+
+        /** Facebook Reels page title (English and Hindi phone language). */
+        private val FB_REELS_WORDS = setOf("reels", "reel", "रील्स", "रील")
 
         private val HANDLE = Regex("^@[a-z0-9._\\-]{2,40}$")
         private val COUNT_LIKE = Regex("^[0-9.,]+\\s*[kmb]?( views| likes| comments)?$")
@@ -94,6 +100,10 @@ class ShortsAppTracker(
     private var candidateSig = ""       // new fingerprint waiting to stay stable
     private var candidateSince = 0L
     private var lastSigCheck = 0L
+    private var latestSig = ""          // fingerprint read most recently (may not be confirmed yet)
+    private var lastPageChangeTime = 0L // when a new page was last confirmed by fingerprint
+    private var swipeStartTime = 0L     // first scroll event of the current swipe
+    private var fbWatchdog: Runnable? = null
     private var sigWorks = false        // this app shows readable fingerprints
 
     // Scroll fallback tracking
@@ -165,9 +175,9 @@ class ShortsAppTracker(
                 val text = node.text?.toString()?.trim()?.lowercase(Locale.US) ?: ""
                 val desc = node.contentDescription?.toString()?.trim()?.lowercase(Locale.US) ?: ""
                 val id = node.viewIdResourceName?.lowercase(Locale.US) ?: ""
-                if (b.top < h * 0.18 && (text == "reels" || desc == "reels")) headerReels = true
+                if (b.top < h * 0.18 && (text in FB_REELS_WORDS || desc in FB_REELS_WORDS)) headerReels = true
                 if (b.height() >= h * 0.75 &&
-                    (id.contains("reel") || id.contains("clips") || desc.contains("reel"))) {
+                    (id.contains("reel") || id.contains("clips") || desc.contains("reel") || desc.contains("रील"))) {
                     fullScreenReel = true
                 }
             }
@@ -260,12 +270,16 @@ class ShortsAppTracker(
      * Returns "" when nothing readable is found, null when a sheet (comments...) is open,
      * otherwise "@handle#first words of the title".
      */
-    private fun pageSignature(root: AccessibilityNodeInfo): String? {
+    private fun pageSignature(root: AccessibilityNodeInfo, appKey: String = ""): String? {
         val h = screenHeightProvider()
         var handle = ""
         var handleTop = -1
         var title = ""
         var titleTop = Int.MAX_VALUE
+        // Facebook: names have no "@handle", so the caption (lowest text line) is added too.
+        val isFacebook = appKey == BrainPalStore.APP_FACEBOOK
+        var caption = ""
+        var captionTop = -1
         var sheetOpen = false
         walk(root, 700) { node, b ->
             if (!node.isVisibleToUser || b.height() <= 0) return@walk false
@@ -292,12 +306,22 @@ class ShortsAppTracker(
                     title = t
                     titleTop = b.top
                 }
+                // Facebook caption: the lowest longer line. The moving music line
+                // ("name · original audio") is skipped, it changes while it scrolls.
+                if (isFacebook && t.length >= 12 && !t.contains('·') && b.top > captionTop) {
+                    caption = t
+                    captionTop = b.top
+                }
             }
             false
         }
         if (sheetOpen) return null
         val cleanTitle = title.filter { it.isLetterOrDigit() }.take(24)
         if (handle.isEmpty() && cleanTitle.length < 6) return ""
+        if (isFacebook && caption.isNotEmpty() && caption != title) {
+            val cleanCaption = caption.filter { it.isLetterOrDigit() }.take(24)
+            return "$handle#$cleanTitle#$cleanCaption"
+        }
         return "$handle#$cleanTitle"
     }
 
@@ -315,10 +339,11 @@ class ShortsAppTracker(
         // 1. Fingerprint check (throttled)
         if (root != null && now - lastSigCheck >= SIGNATURE_EVERY_MS) {
             lastSigCheck = now
-            val sig = try { pageSignature(root) } catch (_: Exception) { "" }
+            val sig = try { pageSignature(root, appKey) } catch (_: Exception) { "" }
             if (sig == null) {
                 candidateSig = "" // comments / description open: wait
             } else if (sig.isNotEmpty()) {
+                latestSig = sig
                 if (!sigWorks) {
                     sigWorks = true
                     // fingerprints work here: the timer based entry count is not needed
@@ -357,6 +382,7 @@ class ShortsAppTracker(
         }
         if (now - candidateSince >= SIGNATURE_DWELL_MS) {
             lastSig = sig
+            lastPageChangeTime = now
             candidateSig = ""
             // FIX (re-count bug): a short already seen today (scrolled back up to it,
             // or came back down to it) becomes the current one but is NOT counted again.
@@ -386,6 +412,9 @@ class ShortsAppTracker(
         entryRunnable = null
         settleRunnable?.let { main.removeCallbacks(it) }
         settleRunnable = null
+        fbWatchdog?.let { main.removeCallbacks(it) }
+        fbWatchdog = null
+        swipeStartTime = 0L
         netDeltaY = 0
         hasDeltaInfo = false
     }
@@ -395,6 +424,8 @@ class ShortsAppTracker(
         onShortsHidden()
         activeApp = null
         lastSig = ""
+        latestSig = ""
+        lastPageChangeTime = 0L
         sigWorks = false
         lastCountedIndex = -1
         maxCountedIndex = -1
@@ -423,8 +454,14 @@ class ShortsAppTracker(
         }
         if (event.fromIndex >= 0) pendingIndex = event.fromIndex
 
-        // Fingerprints handle this app: nothing else to do.
-        if (sigWorks) return
+        // Fingerprints handle this app: nothing else to do ...
+        if (sigWorks) {
+            // ... except on Facebook: its names have no "@handle", so the fingerprint can stay
+            // the same for every reel and nothing was counted. If a clear swipe settles and no
+            // new page was confirmed by fingerprint, count the swipe instead.
+            if (appKey == BrainPalStore.APP_FACEBOOK) scheduleFacebookWatchdog(appKey, h)
+            return
+        }
 
         entryRunnable?.let {
             main.removeCallbacks(it)
@@ -442,8 +479,48 @@ class ShortsAppTracker(
         main.postDelayed(r, SETTLE_MS)
     }
 
-    private fun evaluateSettledPage(appKey: String, screenHeight: Int) {
-        if (!sessionActive || activeApp != appKey || sigWorks) return
+    private fun scheduleFacebookWatchdog(appKey: String, screenHeight: Int) {
+        val now = System.currentTimeMillis()
+        if (fbWatchdog == null) swipeStartTime = now
+        fbWatchdog?.let { main.removeCallbacks(it) }
+        val r = Runnable {
+            fbWatchdog = null
+            val started = swipeStartTime
+            swipeStartTime = 0L
+            if (!sessionActive || activeApp != appKey) return@Runnable
+            // The fingerprint already confirmed a new page for this swipe: done.
+            if (lastPageChangeTime >= started) {
+                netDeltaY = 0
+                hasDeltaInfo = false
+                return@Runnable
+            }
+            // A new fingerprint is on screen but not confirmed yet: confirm it now.
+            if (latestSig.isNotEmpty() && latestSig != lastSig) {
+                lastSig = latestSig
+                lastPageChangeTime = System.currentTimeMillis()
+                candidateSig = ""
+                if (!isSeen(appKey, latestSig)) {
+                    Log.d(TAG, "count new short (watchdog) $appKey: $latestSig")
+                    onCount(appKey)
+                    markSeen(appKey, latestSig)
+                }
+                netDeltaY = 0
+                hasDeltaInfo = false
+                if (pendingIndex >= 0) {
+                    lastCountedIndex = pendingIndex
+                    if (pendingIndex > maxCountedIndex) maxCountedIndex = pendingIndex
+                }
+                return@Runnable
+            }
+            // Fingerprint did not change at all: judge the swipe itself.
+            evaluateSettledPage(appKey, screenHeight, force = true)
+        }
+        fbWatchdog = r
+        main.postDelayed(r, SETTLE_MS + SIGNATURE_DWELL_MS + 300L)
+    }
+
+    private fun evaluateSettledPage(appKey: String, screenHeight: Int, force: Boolean = false) {
+        if (!sessionActive || activeApp != appKey || (sigWorks && !force)) return
         // FIX: earlier an unchanged index vetoed the swipe. Some apps report the same
         // index for every page, so after the first swipe nothing was counted. Now any
         // ONE clear sign of a page move is enough.

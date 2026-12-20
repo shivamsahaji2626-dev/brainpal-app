@@ -640,7 +640,13 @@ class _SettingsScreenState extends State<SettingsScreen> {
           L('ReelBreak counts reels on your phone. We never read your messages or see what you watch. Only your daily reel count is shared with friends you battle.'),
           style: GoogleFonts.inter(color: AppTheme.textGrey, height: 1.4),
         ),
-        actions: [TextButton(onPressed: () => Navigator.pop(context), child: const Text('OK'))],
+        actions: [
+          TextButton(
+            onPressed: () => NativeBridgeService.instance.openUrl(kPrivacyUrl),
+            child: Text(L('Privacy Policy')),
+          ),
+          TextButton(onPressed: () => Navigator.pop(context), child: const Text('OK')),
+        ],
       ),
     );
   }

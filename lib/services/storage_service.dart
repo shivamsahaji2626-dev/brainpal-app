@@ -545,8 +545,8 @@ class StorageService {
   /// (so it can't be used to escape today's lock), like BrainPal.
   /// A bigger limit waits until tomorrow ONLY when today's limit is already reached
   /// (so it can't be used to escape today's lock). Otherwise any change works right away.
-  bool limitChangeWaitsForTomorrow(int limit) =>
-      isOnboardingCompleted && limit > dailyLimit.value && todayReelsCount.value >= dailyLimit.value;
+  /// Like the main app: the limit can be raised or lowered any time and works right away.
+  bool limitChangeWaitsForTomorrow(int limit) => false;
 
   Future<void> setDailyLimit(int limit, {bool applyNow = false}) async {
     if (!applyNow && limitChangeWaitsForTomorrow(limit)) {

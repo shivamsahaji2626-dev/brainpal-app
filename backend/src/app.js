@@ -11,6 +11,7 @@ const express = require('express');
 const { createGoogle } = require('./google');
 const { createRazorpay } = require('./razorpay');
 const { mountAdmin, readSettings } = require('./admin');
+const { mountLegal } = require('./legal');
 
 const ID_ALPHABET = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789'; // no 0/O/1/I/L
 const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
@@ -530,6 +531,8 @@ function createApp(db, options = {}) {
       await db.query('DELETE FROM votes WHERE voter_id = $1 OR target_id = $1', [id]);
       await db.query('UPDATE feedback SET user_id = NULL WHERE user_id = $1', [id]);
       await db.query('DELETE FROM auth_tokens WHERE user_id = $1', [id]);
+      await db.query('DELETE FROM push_tokens WHERE user_id = $1', [id]);
+      await db.query('DELETE FROM integrity_checks WHERE user_id = $1', [id]);
       await db.query('DELETE FROM users WHERE id = $1', [id]);
       res.json({ ok: true });
     })
@@ -1154,6 +1157,9 @@ function createApp(db, options = {}) {
 </div></body></html>`);
     })
   );
+
+  // Public legal pages for Google Play: /privacy, /terms, /delete-account
+  mountLegal(app);
 
   // Admin dashboard: /admin (password = ADMIN_PASSWORD)
   mountAdmin(app, db, { google, proProducts, password: options.adminPassword, wrap });

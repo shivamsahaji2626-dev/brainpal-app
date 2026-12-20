@@ -15,6 +15,7 @@ import '../services/analytics_service.dart';
 import '../widgets/login_sheet.dart';
 import '../services/remote_settings.dart';
 import '../services/auto_tr.dart';
+import '../widgets/accessibility_disclosure.dart';
 
 /// "Today" tab: one ring, the mascot, today's count and one big button.
 class DashboardScreen extends StatefulWidget {
@@ -247,7 +248,12 @@ class _DashboardScreenState extends State<DashboardScreen> {
         fallback ? t('backup_on') : t('counting_stopped'),
         fallback ? t('backup_on_sub') : t('counting_stopped_sub'),
         t('fix'),
-        () => NativeBridgeService.instance.openAccessibilitySettings(),
+        () async {
+          // Google Play: explain the Accessibility data use and get consent first.
+          if (await confirmAccessibilityDisclosure(context)) {
+            await NativeBridgeService.instance.openAccessibilitySettings();
+          }
+        },
         danger: !fallback,
       );
     }

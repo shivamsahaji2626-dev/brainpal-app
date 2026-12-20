@@ -49,7 +49,7 @@ object RoastGif {
             val drawable = try {
                 val q = URLEncoder.encode(TERMS.random(), "UTF-8")
                 val api = "https://tenor.googleapis.com/v2/search?q=$q&key=${URLEncoder.encode(key, "UTF-8")}" +
-                    "&client_key=brainpal&limit=20&media_filter=tinygif&contentfilter=high&random=true"
+                    "&client_key=reelbreak&limit=20&media_filter=tinygif&contentfilter=high&random=true"
                 val json = JSONObject(String(get(api) ?: throw IllegalStateException()))
                 val results = json.optJSONArray("results")
                 if (results == null || results.length() == 0) null

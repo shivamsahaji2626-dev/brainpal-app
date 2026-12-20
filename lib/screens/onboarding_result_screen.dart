@@ -16,6 +16,21 @@ class OnboardingResultScreen extends StatelessWidget {
     final loc = LocalizationService.instance;
     final storage = StorageService.instance;
 
+    // Numbers come from the user's own answer ("How much time do you spend scrolling daily?").
+    final h = storage.selectedHours.value;
+    double hoursPerDay = 2;
+    if (h == loc.tr('opt_hours_1') || h.contains('Under') || h.contains('कम')) {
+      hoursPerDay = 0.75;
+    } else if (h == loc.tr('opt_hours_2') || h.contains('1 - 2') || h.contains('१ - २')) {
+      hoursPerDay = 1.5;
+    } else if (h == loc.tr('opt_hours_3') || h.contains('2 - 4') || h.contains('२ - ४')) {
+      hoursPerDay = 3;
+    } else if (h == loc.tr('opt_hours_4') || h.contains('4+') || h.contains('४+')) {
+      hoursPerDay = 4.5;
+    }
+    final daysLostPerYear = (hoursPerDay * 365 / 24).round();
+    final rotIndex = hoursPerDay <= 0.75 ? 32 : hoursPerDay <= 1.5 ? 54 : hoursPerDay <= 3 ? 78 : 91;
+
     return ValueListenableBuilder<String>(
       valueListenable: loc.currentLocale,
       builder: (context, locale, _) {
@@ -93,7 +108,7 @@ class OnboardingResultScreen extends StatelessWidget {
                             child: Column(
                               children: [
                                 Text(
-                                  '78%',
+                                  '$rotIndex%',
                                   style: GoogleFonts.outfit(
                                     fontSize: 32,
                                     fontWeight: FontWeight.w800,
@@ -126,7 +141,7 @@ class OnboardingResultScreen extends StatelessWidget {
                             child: Column(
                               children: [
                                 Text(
-                                  L('45 Days'),
+                                  Lf('{0} Days', [daysLostPerYear]),
                                   style: GoogleFonts.outfit(
                                     fontSize: 28,
                                     fontWeight: FontWeight.w800,

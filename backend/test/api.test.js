@@ -697,3 +697,23 @@ test('full backup: big backups fit, uploads merge so a fresh phone never wipes s
     server.close();
   }
 });
+
+test('legal pages for Google Play: privacy, terms, delete account', async () => {
+  const { server } = await setup();
+  const base = `http://127.0.0.1:${server.address().port}`;
+  try {
+    for (const [path, text] of [
+      ['/privacy', 'ReelBreak Privacy Policy'],
+      ['/privacy-policy', 'Accessibility service'],
+      ['/terms', 'ReelBreak Terms of Use'],
+      ['/delete-account', 'Delete your ReelBreak account'],
+    ]) {
+      const r = await fetch(base + path);
+      assert.equal(r.status, 200, path);
+      assert.match(r.headers.get('content-type'), /text\/html/);
+      assert.ok((await r.text()).includes(text), path);
+    }
+  } finally {
+    server.close();
+  }
+});

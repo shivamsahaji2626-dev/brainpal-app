@@ -15,6 +15,10 @@ const String kGoogleServerClientId = '514174791310-dai7fm3kdg62bel7embke618kqkmb
 /// Support email used by the Feedback screen when the server is not set up.
 const String kSupportEmail = 'shivam@lhkmedia.in';
 
+/// Public legal pages served by the backend (also linked in Play Console).
+const String kPrivacyUrl = '$kBackendUrl/privacy';
+const String kDeleteAccountUrl = '$kBackendUrl/delete-account';
+
 // ── Pro subscription (Google Play Billing) ─────────────────────────────────
 /// Subscription IDs. Create these in Play Console → Monetize → Subscriptions
 /// with exactly these IDs (each with one base plan). See backend/DEPLOY.md §7.

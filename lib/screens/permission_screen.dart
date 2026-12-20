@@ -6,6 +6,7 @@ import '../services/native_bridge_service.dart';
 import '../services/storage_service.dart';
 import 'open_instagram_screen.dart';
 import '../services/auto_tr.dart';
+import '../widgets/accessibility_disclosure.dart';
 
 class PermissionScreen extends StatefulWidget {
   const PermissionScreen({super.key});
@@ -229,6 +230,10 @@ class _PermissionScreenState extends State<PermissionScreen> with WidgetsBinding
           permissionData: perm,
           onGotIt: () async {
             Navigator.pop(context);
+            // Google Play: explain the Accessibility data use and get consent first.
+            if (perm['id'] == 'accessibility') {
+              if (!mounted || !await confirmAccessibilityDisclosure(this.context)) return;
+            }
             final action = perm['action'] as Future<void> Function()?;
             await action?.call();
           },
